@@ -13,7 +13,3 @@ export async function getCachedFontPath(family: string, fileName: string) {
 export async function readFontBytes(family: string, fileName: string) {
   return invokeCommand<number[]>(TAURI_COMMANDS.readFontBytes, { family, fileName });
 }
-
-export async function saveCachedFont(family: string, fileName: string, data: number[]) {
-  return invokeCommand<void>(TAURI_COMMANDS.saveCachedFont, { family, fileName, data });
-}

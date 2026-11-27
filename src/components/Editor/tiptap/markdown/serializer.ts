@@ -493,14 +493,7 @@ export class MarkdownSerializerState {
         }
         let content = '';
         for (let j = start; j <= end; j++) content += parent.child(j).text ?? '';
-        let maxRun = 0, cur = 0;
-        for (const ch of content) {
-          if (ch === '`') { cur++; maxRun = Math.max(maxRun, cur); } else { cur = 0; }
-        }
-        const delim = '`'.repeat(maxRun + 1);
-        const delims = needsCodePadding(content)
-          ? { open: delim + ' ', close: ' ' + delim }
-          : { open: delim, close: delim };
+        const delims = codeSpanDelimiters(content);
         for (let j = start; j <= end; j++) cache.set(j, delims);
         i = end + 1;
       } else {
@@ -532,17 +525,7 @@ export class MarkdownSerializerState {
     for (let i = startIdx; i <= endIdx; i++) {
       content += parent.child(i).text ?? '';
     }
-    let maxRun = 0;
-    let cur = 0;
-    for (const ch of content) {
-      if (ch === '`') { cur++; maxRun = Math.max(maxRun, cur); }
-      else { cur = 0; }
-    }
-    const delim = '`'.repeat(maxRun + 1);
-    if (needsCodePadding(content)) {
-      return { open: delim + ' ', close: ' ' + delim };
-    }
-    return { open: delim, close: delim };
+    return codeSpanDelimiters(content);
   }
 
   private _hasSameCodeMarkSet(a: PMNode, b: PMNode): boolean {
@@ -1096,6 +1079,23 @@ function needsCodePadding(content: string): boolean {
     content.endsWith('`') ||
     (content.startsWith(' ') && content.endsWith(' ') && content.trim() !== '')
   );
+}
+
+function codeSpanDelimiters(content: string): { open: string; close: string } {
+  let maxRun = 0;
+  let cur = 0;
+  for (const ch of content) {
+    if (ch === '`') {
+      cur++;
+      maxRun = Math.max(maxRun, cur);
+    } else {
+      cur = 0;
+    }
+  }
+  const delim = '`'.repeat(maxRun + 1);
+  return needsCodePadding(content)
+    ? { open: delim + ' ', close: ' ' + delim }
+    : { open: delim, close: delim };
 }
 
 function escapeLinkTitle(title: string): string {

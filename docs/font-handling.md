@@ -32,7 +32,7 @@ updates: [src/services/fontLoader.ts, src-tauri/src/commands/font.rs, ARCHITECTU
         │  (reqwest 下载 → validate_font_bytes 校验 → 落盘 font-cache)
         ▼
 [L2] IPC 封装（前端唯一入口）          src/services/tauri/font.ts
-        │  (fetchFontData / getCachedFontPath / readFontBytes / saveCachedFont)
+        │  (fetchFontData / getCachedFontPath / readFontBytes)
         ▼
 [L3] 前端加载逻辑                      src/services/fontLoader.ts
         │  (ensureFontLoaded → readCache → downloadAndCache → registerFontFromBytes)

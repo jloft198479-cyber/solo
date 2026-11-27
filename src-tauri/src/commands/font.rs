@@ -27,7 +27,7 @@ fn validate_font_url(raw: &str) -> Result<String, AppError> {
 }
 
 /// 校验缓存文件名/族名必须是「单段、非路径」形态：拒绝空串、路径分隔符、`..`
-/// 与盘符冒号。此前 save/read/get_cached 三族命令把 IPC 入参直接 `join` 进
+/// 与盘符冒号。此前 read/get_cached 两族命令把 IPC 入参直接 `join` 进
 /// font-cache 目录——`file_name="../..x"` 可把读写锚点挪出缓存目录（`read_font_bytes`
 /// 更是整文件读出经 IPC 回传，等于任意文件读取）。与 document/image 命令族的
 /// #9 治理对齐（审计 R-4，两个独立审计分区交叉命中）。
@@ -216,39 +216,6 @@ pub async fn get_cached_font_path(
     }
 
     Ok(None)
-}
-
-/// 将字体字节写入本地缓存。
-/// 同一个 family 覆盖写入。
-#[tauri::command]
-pub async fn save_font_cache(
-    family: String,
-    file_name: String,
-    data: Vec<u8>,
-    app: AppHandle,
-) -> Result<(), AppError> {
-    validate_font_file_name(&family)?;
-    validate_font_file_name(&file_name)?;
-    let _ = &family; // family 保留用于日志/将来扩展；缓存定位用 file_name（含扩展名）
-    // 校验字体完整性，拒绝截断/损坏数据
-    validate_font_bytes(&data)?;
-    let cache_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| AppError::Native(e.to_string()))?
-        .join("font-cache");
-    // 磁盘 IO（写 8-15MB 字体）放 spawn_blocking（对齐 #2 标准）
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), AppError> {
-        fs::create_dir_all(&cache_dir)?;
-        let cached = cache_dir.join(&file_name);
-        let tmp = cache_dir.join(format!("{}.tmp", &file_name));
-        fs::write(&tmp, &data)?;
-        fs::rename(&tmp, &cached)?;
-        Ok(())
-    })
-    .await
-    .map_err(|e| AppError::Native(format!("任务调度失败: {}", e)))??;
-    Ok(())
 }
 
 /// 读取字体缓存的字节内容。

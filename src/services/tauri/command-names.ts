@@ -21,7 +21,6 @@ export const TAURI_COMMANDS = {
   reportWindowClose: 'report_window_close',
   requestAppQuit: 'request_app_quit',
   revealStartupOpenLog: 'reveal_startup_open_log',
-  saveCachedFont: 'save_font_cache',
   saveClipboardImage: 'save_clipboard_image',
   saveDocument: 'save_document',
   setWindowBackgroundColor: 'set_window_background_color',
