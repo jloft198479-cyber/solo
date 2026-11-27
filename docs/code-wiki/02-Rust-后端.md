@@ -71,7 +71,6 @@ updates: [src-tauri/src/lib.rs, src-tauri/src/commands/, src-tauri/src/state.rs,
 |---|---|---|
 | `fetch_font_data` | `font.ts::fetchFontData` | 下载字体并写入 `font-cache/`，返回缓存路径 |
 | `get_cached_font_path` | `font.ts::getCachedFontPath` | 查询已缓存字体路径 |
-| `save_font_cache` | `font.ts::saveCachedFont` | 把字体字节写入缓存 |
 | `read_font_bytes` | `font.ts::readFontBytes` | 通过 IPC 读取字体字节（CSS `@font-face` 失败后的兜底） |
 
 约束：单文件 ≤ 32MB；缓存文件名必须与 `FONT_OPTIONS.fileName` 一致；阻止 `../` 路径逃逸。
@@ -255,7 +254,7 @@ emit 回放 → 前端 useAppWindowSession 打开文档
 | `session_file(app)` | `app_local_data_dir/session/document-session.json` |
 | `fetch_remote_image` | 下载 + 类型/大小校验 + URL 哈希命名缓存 |
 | `cleanup_remote_image_cache` | 启动后台清理，按 mtime 淘汰，保留近期写入 |
-| `fetch_font_data` / `save_font_cache` / `read_font_bytes` | 字体缓存读写，全部限制在 `font-cache/` 内 |
+| `fetch_font_data` / `read_font_bytes` | 字体缓存读写，全部限制在 `font-cache/` 内 |
 
 ### 9.3 窗口与菜单
 

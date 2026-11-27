@@ -45,7 +45,7 @@ function makeEditor(md: string): Editor {
       emojiMenuItems: ref([]),
       emojiMenuCommand: ref(() => {}),
       wikilinkMenuRef: ref(null),
-      wikilinkItems: ref([]),
+      wikilinkMenuItems: ref([]),
       wikilinkMenuCommand: ref(() => {}),
       searchHighlightOptions: {} as never,
     }),

@@ -205,7 +205,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 │   │   │   ├── dialog.ts         #     系统对话框封装
 │   │   │   ├── clipboard.ts      #     剪贴板封装
 │   │   │   ├── events.ts         #     menu-event / window-close 事件监听封装
-│   │   │   ├── font.ts           #     字体 IPC 封装（fetch/getCache/save/readBytes）
+│   │   │   ├── font.ts           #     字体 IPC 封装（fetch/getCache/readBytes）
 │   │   │   ├── asset.ts          #     图片资产协议作用域封装
 │   │   │   ├── update.ts         #     更新检查（探代理 → check）
 │   │   │   └── store.ts          #     tauri-plugin-store 封装
@@ -241,7 +241,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 │   │       ├── document.rs       #     open/save/图片导入/路径/资产授权
 │   │       ├── session.rs        #     会话记忆落盘（record/read，见 §12.1）
 │   │       ├── image.rs          #     fetch_remote_image
-│   │       ├── font.rs           #     fetch_font_data / get_cached_font_path / save_font_cache / read_font_bytes
+│   │       ├── font.rs           #     fetch_font_data / get_cached_font_path / read_font_bytes
 │   │       ├── clipboard.rs      #     read_clipboard_html（绕开 webview 读系统剪贴板 HTML）
 │   │       ├── window.rs         #     print/reveal/背景色/关闭拦截
 │   │       └── desktop.rs        #     register/unregister_shell_new（Windows）
@@ -294,7 +294,6 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 | `fetch_remote_image` | image.rs | 下载远程图片（单张 ≤10MB）→ 落盘 `remote-image-cache` 返回路径（前端转 asset URL）。缓存总量上限 200MB，超限按 mtime 从旧到新淘汰；启动时 `cleanup_remote_image_cache` 后台清理（近期写入有 10min 宽限，避免误删正在拉取的图片） |
 | `fetch_font_data` | font.rs | 远程字体下载（落盘缓存，返回路径） |
 | `get_cached_font_path` | font.rs | 字体缓存路径查询 |
-| `save_font_cache` | font.rs | 字体缓存写入磁盘 |
 | `read_font_bytes` | font.rs | 读取字体字节（经 IPC 取字节 → FontFace 同源加载；**字节通道兜底**，首选 CSS @font-face 注入 asset:// URL，见 §10.3） |
 | `set_window_background_color` | window.rs | macOS 窗口背景（NSColor） |
 | `register_shell_new` | desktop.rs | Windows 右键"新建 Markdown"注册表（**幂等**：已一致则不发 `SHChangeNotify`，见敏感区 21） |
