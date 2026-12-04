@@ -8,6 +8,12 @@
  *   ③ `StarterKit` 禁用清单写 3 项、实际 11 项 —— 而漏的正是**列表容器契约**（敏感区 #15）与
  *      **mark 载体**（#16b）的载体名，会让 Agent 在敏感区里找不到对应扩展 ⇒ 改错代码。
  *
+ * - 2026-12-04：安装钩子（`nsis-hooks.nsh`）与 Rust 运行时对 `DefaultIcon` 的写法漂移 ——
+ *   钩子用「读出旧值再追加 ",0"」，每装一次多一个逗号，本机累积成 14 个 ",0"，
+ *   Windows 解析失败 ⇒ .md 文件图标回落成通用空白白页（用户侧表现为「图标消失」）。
+ *   同一处漂移还让 Rust 的 `association_is_current` 恒判不一致 ⇒ 每次启动都重写并广播
+ *   SHChangeNotify ⇒ 桌面所有文件夹闪动。
+ *
  * **级别**：B · 守恒锁（集合比对）。只当警报器，**不证明行为对**；到这里红灯就要同步，别绕。
  *
  * **反向校准**（准入 ②）：删掉文档里任一注册项（或源码里任一 register），本 spec 必须转红。
@@ -34,6 +40,8 @@ const ARCH = resolve(ROOT, 'ARCHITECTURE.md');
 const LIB_RS = resolve(ROOT, 'src-tauri/src/lib.rs');
 const COMMAND_NAMES = resolve(ROOT, 'src/services/tauri/command-names.ts');
 const EDITOR_EXT = resolve(ROOT, 'src/components/Editor/tiptap/editor-extensions.ts');
+const NSIS_HOOK = resolve(ROOT, 'src-tauri/nsis-hooks.nsh');
+const DESKTOP_RS = resolve(ROOT, 'src-tauri/src/commands/desktop.rs');
 
 function read(p: string): string {
   expect(existsSync(p), `[arch-drift] 缺少文件：${p}`).toBe(true);
@@ -189,5 +197,43 @@ describe('架构文档 ⇄ 代码漂移', () => {
       [...doc].sort(),
       `\nStarterKit 禁用清单与代码不一致：\n${diff(doc, code)}`,
     ).toEqual([...code].sort());
+  });
+
+  it('⑤ 安装钩子：DefaultIcon 写成「路径,0」整体覆盖，不追加（与 Rust 运行时同形）', () => {
+    const hook = read(NSIS_HOOK);
+
+    // 取钩子里写 DefaultIcon 的那一行；最后一个引号段就是写入的值
+    const line = hook
+      .split('\n')
+      .find((l) => l.trim().startsWith('WriteRegStr') && l.includes('DefaultIcon'));
+    expect(line, '[arch-drift] nsis-hooks.nsh 里找不到 DefaultIcon 的写入').toBeTruthy();
+    const quoted = line!.match(/"([^"]*)"/g) ?? [];
+    const value = quoted[quoted.length - 1].replace(/^"|"$/g, '');
+
+    // 图标串形状：路径 + 恰好一个逗号 + 索引 0
+    const parts = value.split(',');
+    expect(
+      parts.length,
+      '[arch-drift] DefaultIcon 的图标串必须只有一个逗号（多逗号 ⇒ Windows 解析失败 ⇒ 图标回落成空白白页）',
+    ).toBe(2);
+    expect(parts[1], '[arch-drift] DefaultIcon 的图标索引必须是 0').toBe('0');
+
+    // 路径部分必须用安装器模板的二进制名变量，不能写死 exe 名
+    expect(
+      parts[0],
+      '[arch-drift] DefaultIcon 的路径应用 ${MAINBINARYNAME}.exe（安装器模板变量），不能写死',
+    ).toContain('${MAINBINARYNAME}.exe');
+
+    // 不得再用「读出旧值再追加 ,0」的写法——那会每次安装累积一个逗号
+    expect(
+      /ReadRegStr[^\n]*DefaultIcon/.test(hook),
+      '[arch-drift] nsis-hooks.nsh 不得再对 DefaultIcon 做「读出旧值再追加 ,0」',
+    ).toBe(false);
+
+    // 与 Rust 运行时的写法同形：format!("{},0", exe_path)
+    expect(
+      read(DESKTOP_RS).includes('format!("{},0", exe_path)'),
+      '[arch-drift] desktop.rs 的 DefaultIcon 写法变了，安装钩子要同步',
+    ).toBe(true);
   });
 });
