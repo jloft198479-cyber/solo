@@ -155,10 +155,12 @@ call M:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat
 set CARGO_HOME=M:\rust\.cargo
 set RUSTUP_HOME=M:\rust\.rustup
 set PATH=M:\rust\.cargo\bin;%PATH%
-cargo build --release --manifest-path src-tauri\Cargo.toml
+cargo build --release --features tauri/custom-protocol --manifest-path src-tauri\Cargo.toml
 ```
 
 产出：`src-tauri\target\release\solo.exe`
+
+> ⚠️ **`--features tauri/custom-protocol` 不能省**（2026-12-04 实测踩坑）：少了它，release 产物仍按 dev 语义去找 `devUrl`（`http://localhost:1420`），双击是白屏（CDP 里落在 `chrome-error://chromewebdata/`），前端从未挂载、`startup_ready` 永远不来。`Cargo.toml` 没有声明 `[features] custom-protocol`，所以 CLI（`tauri build`）是用 `--features tauri/custom-protocol` 传下去的 —— 详见 §6.12。
 
 ### 4.4 方式三：完整打包（一键生成安装包）
 
@@ -237,7 +239,7 @@ call M:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat >nul
 set CARGO_HOME=M:\rust\.cargo
 set RUSTUP_HOME=M:\rust\.rustup
 set PATH=M:\rust\.cargo\bin;%PATH%
-cargo build --release --manifest-path src-tauri\Cargo.toml
+cargo build --release --features tauri/custom-protocol --manifest-path src-tauri\Cargo.toml
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 
 echo ===== 全部通过 =====
@@ -403,6 +405,22 @@ call M:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat
 **验证方式**：安装后立即检查注册表 `HKCU\Software\Classes\.md\ShellNew` 是否存在、`HKCU\Software\Classes\solo.markdown\DefaultIcon` 是否以 `,0` 结尾。
 
 **相关文件**：`src-tauri\nsis-hooks.nsh`, `src-tauri\tauri.conf.json`
+
+### 6.12 `cargo build --release` 产出的 exe 在 release 下加载不到前端
+
+**现象**：本地 `cargo build --release` 出的 `solo.exe` 启动后窗口空白，CDP 里页面停在 `chrome-error://chromewebdata/`；前端从未挂载 ⇒ `startup_ready` 不来 ⇒ 窗口靠 10 秒兜底才强制显示；命令行参数里的文档路径「收到了但没打开」（Rust 侧日志有 `startup cli file arg=...`，却永远没有 `startup_ready`）。
+
+**原因**：Tauri v2 的 release 构建要用 `custom-protocol` feature 才会走**内嵌资源**；少了它，release 下仍按 dev 语义去找 `devUrl`（`http://localhost:1420`），没有开发服务器就必然失败。本仓库 `Cargo.toml` 未声明 `[features] custom-protocol`，所以 `tauri build`（CI 发版用的就是它）是用 `--features tauri/custom-protocol` 传下去的 —— 手工 `cargo build` 不会自动带上。
+
+**解决**：本地要拿到**能直接运行**的 release 产物，二选一：
+
+```batch
+cargo build --release --features tauri/custom-protocol --manifest-path src-tauri\Cargo.toml
+REM 或
+bunx tauri build
+```
+
+> `cargo build --release` 仍可用来「只验证 Rust 能编过」，但那份 exe 跑不起来，别拿它做真机验证 —— 这条曾让一次 A/B 实验整批作废（B 侧 9 次全部「文档没载入」）。
 
 ---
 
