@@ -705,7 +705,7 @@ underline
 | `extreme` | ≥ 200 万 | 打开前需用户确认才进可编辑模式 |
 
 - **分档由 `useDocumentSession.loadDocumentFromPath` 触发**（`countVisibleChars` → `resolveDocumentTier` → `setDocumentTier`），新建文档复位为 `normal`。
-- **⚠️ 与 IME 的耦合**：`doc-heavy` 启用的 `content-visibility` 会干扰 WebView2 的组字光标矩形（IME 候选窗失锚变形，该问题 2026-09-24 已封存为「宿主行为、进程内不可达」）。**门槛下调 = 让更多文档暴露在已知风险下**，改 `HEAVY_DOC_CHARS` 前务必回读 `document-scale.ts` 头注释与 `docs/IME-CANDIDATE-WINDOW.md`。
+- **⚠️ 与 IME 的耦合**：`doc-heavy` 启用的 `content-visibility` 会干扰 WebView2 的组字光标矩形（IME 候选窗失锚变形，该问题 2026-09-24 已封存为「宿主行为、进程内不可达」）。**门槛下调 = 让更多文档暴露在已知风险下**，改 `HEAVY_DOC_CHARS` 前务必回读 `document-scale.ts` 头注释与 `docs/archive/IME-CANDIDATE-WINDOW.md`。
 - 门槛 2026-12-04 由 50 万下调到 20 万：同机 A/B 实测（同一份 20 万字文档，已装版 vs 本地构建版）打字事务 p95 28.7ms → 12.3ms、渲染进程私有内存 151MB → 89MB。代价是上表列的功能降级提前到 20 万字档，IME 暴露面同步扩大。
 
 ### 12.3 Windows 原生窗口缩放（`native_resize.rs`）

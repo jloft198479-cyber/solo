@@ -53,7 +53,7 @@ updates: [package.json, docs/sensitive-areas.md §11.4]
 1. 漏洞类型（路径穿越 / 更新投毒 / XSS / 其他）
 2. 复现步骤（含环境版本，如 `v1.2.51`、Windows 版本）
 3. 影响范围评估（能读到什么、能执行什么）
-4. 如有，附最小复现样例或日志路径（`%APPDATA%\solo\`）
+4. 如有，附最小复现样例或日志路径（`%LOCALAPPDATA%\com.solomarkdown\logs\`）
 
 我们会在收到报告后 **7 个工作日内**确认并评估，修复后随下一个版本发布，并在 `CHANGELOG.md` 中注明。
 

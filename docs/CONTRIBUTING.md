@@ -100,7 +100,7 @@ bun run lint                # 静态检查
 
 ## 5. 报告问题 / 提 PR
 
-- **Bug 报告**：请使用仓库的 Issue 模板（`bug_report.md`），必填：环境版本、复现步骤、日志路径（`%APPDATA%\solo\`、`startup-open.log`）。
+- **Bug 报告**：请使用仓库的 Issue 模板（`bug_report.md`），必填：环境版本、复现步骤、日志路径（`%LOCALAPPDATA%\com.solomarkdown\logs\`、`startup-open.log`）。
 - **PR**：请使用 PR 模板。说明「改了什么 / 为什么 / 测试如何验证」。
 - 发版相关请先读 [`RELEASE_PROCESS.md`](./RELEASE_PROCESS.md)（版本号四源一致、tag 规则、CI 流程）。
 

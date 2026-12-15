@@ -192,7 +192,7 @@ updates: [ARCHITECTURE.md, docs/KNOWN-ISSUES.md, src/commands/registry.ts, src/c
 | 9 套内置主题 | ✅ | [`presets/`](../src/themes/presets/) + [`manager.ts`](../src/themes/manager.ts) | `scholar-light`/`scholar-dark`/`elegant-light`/`cinnabar-light`/`cinnabar-dark`/`default-light`/`jade-light`/`orchid-light`/`graphite-light`（部分文件名无 `-light` 后缀，但 JSON 内 `id` 有）；**无 `gray-domain`** |
 | 自定义主题 CRUD / 导入导出 | ✅ | `manager.ts` `importTheme` + `ThemeSelector.vue` | 兼容 legacy（light/dark 双色）旧格式 |
 | 明暗独立 + 系统主题跟随 | ✅ | `applyDarkClass` + `ensureThemeId()` 回退 | 主题 id 失效按当前外观回退，不黑屏 |
-| 排版随主题（行高/字号/段距/字距） | ⚠️ 已解耦 | `manager.ts` `injectTypography` → `--mk-*` → [`editor.css`](../src/components/Editor/tiptap/editor.css) | **2026-10-20 起：全文级四项归「设置 → 编辑器」，主题模板不再暴露**；局部项（标题字号梯度 / 引用边框宽度）仍可由主题声明。通道保留、预设全空 |
+| 排版随主题（行高/字号/段距/字距） | ⚠️ 已解耦 | `manager.ts` `injectTypography` → `--mk-*` → [`editor.css`](../src/components/Editor/tiptap/editor.css) | **2026-10-20 起：全文级四项归「设置 → 外观」，主题模板不再暴露**；局部项（标题字号梯度 / 引用边框宽度）仍可由主题声明。通道保留、预设全空 |
 | 字号 / 行高手动调节 | ✅ | [`AppearanceSettingsPanel.vue`](../src/components/Settings/AppearanceSettingsPanel.vue) | `null` = 用主题默认（v12 迁移改的） |
 | 7 款字体 + 按需下载 | ✅ | [`fonts.ts`](../src/constants/fonts.ts) + [`fontLoader.ts`](../src/services/fontLoader.ts) | `fileName` 有值=下载型；`undefined`=系统字体 |
 | 字体加载双通道 | ✅ | `fontLoader.ts` `registerFontViaCss`（asset:// 首选）→ `readFontBytes`（字节兜底） | 一/7 已修 CORS 静默拦截；**永不删兜底通道** |
@@ -278,7 +278,7 @@ updates: [ARCHITECTURE.md, docs/KNOWN-ISSUES.md, src/commands/registry.ts, src/c
 | KaTeX / Mermaid 懒加载 | ✅ | 解析器只分词不渲染 | 保住解析热路径 |
 | 轻量安装包（用系统 WebView2） | ✅ | `tauri.conf.json` | — |
 
-> **核查要点**：开一篇 10 万字文档 → 输入不卡、字数带 `≈`、切文件不重建编辑器。
+> **核查要点**：开一篇 20 万字文档 → 输入不卡、字数带 `≈`、切文件不重建编辑器（10 万字属 normal 档，字数**不带** `≈`）。
 
 ## 11. 质量防线（改代码前先看这节）
 
@@ -332,6 +332,8 @@ updates: [ARCHITECTURE.md, docs/KNOWN-ISSUES.md, src/commands/registry.ts, src/c
 | 单实例模型 | v1.2.5 | 多进程多窗口 |
 
 ## 附录 B：文档与代码不一致（本次核查发现，**以代码为准**）
+
+> **状态（2026-12-15 复核）**：本表是 2026-09-14 核查时的快照。**#1 ~ #6 在后续版本中均已修正**（旧「2 秒自动保存」→ 现已写 30 秒/默认关；旧 `Mod+G` → 现为 `Mod+F`；打印/导出 → 现为「已移除」口径；快捷键速查已列例外；README 测试数已改为「以 `bun run test` 为准」；`help.diagnostics` 文案已改「系统文件管理器」）。**本表仅供溯源**，现状以代码与各文档为准。
 
 | # | 文档写什么 | 代码是什么 | 影响 |
 | --- | --- | --- | --- |

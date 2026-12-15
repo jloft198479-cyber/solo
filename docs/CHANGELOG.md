@@ -22,6 +22,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **大文档降级阈值由 50 万字下调到 20 万字**：`HEAVY_DOC_CHARS` 改 `200_000`，收益与代价（IME 候选窗暴露面扩大）见 `ARCHITECTURE.md` §12.2 与 `document-scale.ts` 头注释。
+- **清理未使用的字体命令**：删除 `save_font_cache`（Rust 命令 / 前端命令名 / IPC 封装同步移除），并顺手做了一轮轻量去重；命令表与 `generate_handler!` 仍双向一致。
+
+### Fixed
+
+- **`.md` 文件图标变成通用空白白页**（KNOWN-ISSUES #84）：安装钩子原「读出旧值再追加 `,0`」，每装一次多一个字段；改为整体覆盖 `$INSTDIR\${MAINBINARYNAME}.exe,0`，与 Rust 运行时写法逐字节一致，连带消除每次启动重写 + `SHChangeNotify` 导致的桌面文件夹闪动。**待下次发版确认 `release.yml` 首次真实编译通过。**
+
+### Added
+
+- 性能测速工具（`scripts/perf/`：`measure.mjs` / `mem-attrib.mjs` / `heavy-sim.mjs` / `gen-corpus.mjs`），原始数据落 `outputs/perf/`，不进版本库。
+
+### Docs
+
+- 补充产品「三问尺子」与 AI 接口评估（`docs/solo产品精神.md` / `docs/PROPOSAL-ai-interface.md`）。
+
 ## [1.2.69] - 2026-11-26
 
 ### Fixed

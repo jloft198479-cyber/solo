@@ -135,7 +135,7 @@ src-tauri/src/ (Rust)  ──cargo build --release──▶ solo.exe
 ```
 
 `solo.exe` → 绿色可执行文件
-`solo_1.2.8_x64-setup.exe` → NSIS 安装包
+`solo_{版本}_x64-setup.exe` → NSIS 安装包（如 `solo_1.2.69_x64-setup.exe`）
 
 ### 4.2 方式一：前端独立编译（验证前端改动）
 
