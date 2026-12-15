@@ -48,7 +48,7 @@ updates: [ARCHITECTURE.md, package.json, src-tauri/Cargo.toml]
 | Rust toolchain   | 1.96.0   | `rustup-init.exe`                      |
 | MSVC Build Tools | v14.44+  | Visual Studio Build Tools 2022         |
 | WebView2         | —        | Windows 10+ 内置，无需单独安装         |
-| Bun              | 1.3.14   | `powershell -c "irm bun.sh/install.ps1 | iex"` |
+| Bun              | 1.3.14   | `powershell -c "irm bun.sh/install.ps1 \| iex"` |
 
 ### 2.2 Rust 工具链安装
 

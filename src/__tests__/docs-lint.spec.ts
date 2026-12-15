@@ -151,3 +151,115 @@ describe('项目位置硬编码检查', () => {
     ).toEqual([]);
   });
 });
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 表格行内裸竖线（2026-12-15 加）
+ *
+ * 起因：GFM 的单元格切分发生在 inline 解析**之前** ⇒ 即使竖线包在 code span 里，
+ *      没转义也会被当列分隔，导致该行尾列内容被静默丢弃（KNOWN-ISSUES §二 #82/#83
+ *      记的就是这个现象）。#84 曾被整行并进 #83 那一行，正是这么写坏的。
+ * 判据：表格数据行的未转义 `|` 数不得多于表头行。少了是安全的（GFM 补空）。
+ * 边界：只查结构、不判断“该不该转义”；archive/ 已被 walk 跳过（归档即免责）。
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+describe('docs 表格结构检查', () => {
+  it('表格数据行的裸竖线数不得多于表头（否则尾列被静默丢弃）', () => {
+    const bad: string[] = [];
+    const BS = String.fromCharCode(92);
+
+    /** 数一行里未被转义的 `|` —— 遇到 `\x` 跳过两位 */
+    const countPipes = (line: string): number => {
+      let n = 0;
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === BS) {
+          i++;
+          continue;
+        }
+        if (line[i] === '|') n++;
+      }
+      return n;
+    };
+
+    const isSeparator = (line: string): boolean =>
+      /^\|?[\s:|-]+\|?$/.test(line.trim()) && line.includes('-');
+
+    for (const file of walk(ROOT)) {
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+      const rel = relative(ROOT, file).split(/[\\/]/).join('/');
+      let i = 0;
+      while (i < lines.length - 1) {
+        if (lines[i].trim().startsWith('|') && isSeparator(lines[i + 1])) {
+          const head = countPipes(lines[i]);
+          let j = i + 2;
+          while (j < lines.length && lines[j].trim().startsWith('|')) {
+            const n = countPipes(lines[j]);
+            if (n > head) {
+              bad.push(
+                `${rel}:${j + 1}  裸竖线 ${n} > 表头 ${head} 条  「${lines[j].trim().slice(0, 60)}…」`,
+              );
+            }
+            j++;
+          }
+          i = j;
+        } else {
+          i++;
+        }
+      }
+    }
+
+    expect(
+      bad,
+      `发现 ${bad.length} 行表格裸竖线多于表头（渲染时尾列内容会被丢弃）：\n` +
+        bad.join('\n') +
+        '\n修法：单元格内容里的竖线写成反斜杠转义（code span 内同样要转义）。',
+    ).toEqual([]);
+  });
+});
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * frontmatter 枚举合规（2026-12-15 加）
+ *
+ * 起因：一次全仓普查发现 `type: review` 用了 34 份、`report` 9 份，而 DOC-STANDARD
+ *      的枚举里一个都没有 —— 定义落后于实际，两份文件各自“正确”。这类漂移链接检查
+ *      抓不住（都是行内代码、无链接），只能靠枚举比对。另有 3 份把 archive 写成
+ *      `archived`，词义没错、但不是枚举值，脚本与人各说各话。
+ * 判据：type / status 必须在 DOC-STANDARD 枚举内；历史豁免值显式列出，不靠默认放过。
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+const FM_TYPES = new Set([
+  'core', 'guide', 'principle', 'proposal', 'archive', 'product', 'adr', 'reference',
+  'review', 'report', 'audit', 'research',
+]);
+const FM_STATUS = new Set([
+  'active', 'proposal', 'draft', 'parked', 'accepted', 'archive', 'deprecated',
+]);
+/** 档案区历史遗留值：DOC-STANDARD 明写「按归档即免责不再回改」 */
+const FM_STATUS_GRANDFATHERED = new Set(['done', '结论', '已处理', 'implemented']);
+
+describe('docs frontmatter 枚举检查', () => {
+  it('type / status 必须在 DOC-STANDARD 枚举内', () => {
+    const bad: string[] = [];
+    for (const file of walk(ROOT)) {
+      const rel = relative(ROOT, file).split(/[\\/]/).join('/');
+      const head = readFileSync(file, 'utf8').slice(0, 800);
+      const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(head);
+      if (!fm) continue;
+      const get = (key: string): string | undefined => {
+        const m = new RegExp('^' + key + ':\\s*(\\S+)\\s*$', 'm').exec(fm[1]);
+        return m?.[1];
+      };
+      const t = get('type');
+      const s = get('status');
+      if (t && !FM_TYPES.has(t)) bad.push(`${rel}  type: ${t}`);
+      if (s && !FM_STATUS.has(s) && !FM_STATUS_GRANDFATHERED.has(s)) {
+        bad.push(`${rel}  status: ${s}`);
+      }
+    }
+    expect(
+      bad,
+      `发现 ${bad.length} 处枚举外的 frontmatter 值：\n` +
+        bad.join('\n') +
+        '\n枚举定义见 docs/DOC-STANDARD.md；确实需要新值就先扩枚举，再放开文档。',
+    ).toEqual([]);
+  });
+});
