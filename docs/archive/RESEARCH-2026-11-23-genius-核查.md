@@ -1,9 +1,11 @@
 ---
 title: Genius 技术文档核查与 solo 借鉴评估
 type: research
-status: archived
+audience: maintainer
+status: archive
 tags: [research, genius, benchmark, ime, gpui]
 summary: 逐条核实 Genius 技术拆解文档，纠正三处私有库误判，并对照 solo 现状给出可借鉴项
+updates: []
 date: 2026-11-23
 ---
 
