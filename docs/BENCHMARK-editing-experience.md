@@ -51,7 +51,7 @@ updates: [docs/KNOWN-ISSUES.md, docs/FEATURE-MATRIX.md, ./archive/REVIEW-2026-10
 ## 三、结论
 
 **solo 在「WYSIWYG + 本地 Markdown + 中文」这条线上，主体能力已达一线水平。**
-反超项：复制范式（纯文本干净）、中文 IME 守卫、**列表大纲区（折叠 + 同层换位 + 导轨，Typora 没有）**、12 类 Callout（配色跟随主题）、WikiLink 全家桶、多进程多窗口、装机 14.8MB（以 release 资产实重为准）。
+反超项：复制范式（纯文本干净）、中文 IME 守卫、**列表大纲区（折叠 + 同层换位 + 导轨，Typora 没有）**、12 类 Callout（配色跟随主题）、WikiLink 全家桶、多进程多窗口、轻量安装包（体积以 release 资产实重为准，本文不硬编码）。
 
 **真正落后的一律集中在两类**（不是散点、是两类）：
 
