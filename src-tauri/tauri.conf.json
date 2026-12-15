@@ -75,9 +75,6 @@
         "https://github.com/jloft198479-cyber/solo/releases/latest/download/latest.json"
       ]
     },
-    "fs": {
-      "requireLiteralLeadingDot": false
-    },
     "cli": {
       "args": [
         {
