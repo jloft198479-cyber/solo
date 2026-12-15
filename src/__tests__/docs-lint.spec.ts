@@ -263,3 +263,47 @@ describe('docs frontmatter 枚举检查', () => {
     ).toEqual([]);
   });
 });
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 位置式引用（2026-12-15 加）：活文档不许写「文件:行号」
+ *
+ * 缘起：DOC-STANDARD §四点五 定「指代码位置用符号引用，不写行号」。理由是行号是
+ *      位置寻址 —— 代码一改就静默指错且不报错。2026-12-15 治理时实测到活的漂移
+ *      案例：CHANGELOG 指 `MarkdownEditor.vue:902-913` 说「doc 引用缓存」，而那段
+ *      已成销毁清理代码（缓存真实在别处几百行之后）；台账指某行是拖入逻辑，实际
+ *      早已漂了 52 行。两条都读起来毫无破绽。
+ *
+ * 判据：`文件名.ext:数字`（含 `:12-15` / `:12,15` / `:12/15`）。
+ * 豁免：docs/archive/ 与 outputs/（GUARD_SKIP，与硬编码检查共用）；代码围栏与行内
+ *      代码不豁免 —— 因为「需要靠它去定位」的引用也常常写在反引号里。
+ *      例外仅 DOC-STANDARD 明写的两种：现场证据（archive/ 已覆盖）与命令行参数里的
+ *      真实行号（形如 `sed -n 1,40p`，不含文件名冒号，天然不会命中）。
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/** 文件名（可多段点、可带路径）+ :行号（可范围/多段）；g 让同一行多处都查到 */
+const POSITIONAL_REF =
+  /(?<![A-Za-z0-9_\-./])((?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:ts|vue|rs|json|py|mjs|css|nsh|bat|ps1|yml|md|html)):(\d+(?:\s*[-~/,]\s*\d+)*)/g;
+
+describe('docs 位置式引用检查', () => {
+  it('活文档不许出现「文件:行号」，应改用符号名（DOC-STANDARD §四点五）', () => {
+    const hits: string[] = [];
+    for (const file of walk(ROOT)) {
+      const rel = relative(ROOT, file).split(/[\\/]/).join('/');
+      if (GUARD_SKIP.test(rel + '/') || /(^|\/)archive\//.test(rel)) continue;
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+      lines.forEach((line, i) => {
+        for (const m of line.matchAll(POSITIONAL_REF)) {
+          hits.push(`${rel}:${i + 1}  ${m[1]}:${m[2]}`);
+        }
+      });
+    }
+    expect(
+      hits,
+      `发现 ${hits.length} 处「文件:行号」位置式引用（改代码后会静默指错）：\n` +
+        hits.join('\n') +
+        '\n改成符号引用：文件名 + 函数名/常量名/键名/事件名/选择器/小节号。' +
+        '\n判据：照着这句话去文件里搜一下就能定位；要靠数行才找得到的，不合格。' +
+        '\n例外只有「当时查到的是这里」的现场证据（放 archive/）与命令行参数里的真实行号。',
+    ).toEqual([]);
+  });
+});
