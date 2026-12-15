@@ -392,9 +392,9 @@ app.mount('#app');
 - 拖放：app 级文件 drop → `documentSession.openDocumentWithPrompt`。
 
 **界面编排**（少量，与 UI 强耦合）：
-- **焦点模式提示的状态机**：进入后 3.5s 引导条、退出后 2s 提示，含定时器成对清理（App.vue:100-142）。
-- **启动编排**：`initThemeOnly` → `windowSession.setup()` → `settingsStore.init()` + `syncMenuShortcuts` + `autoCheckForUpdate`（App.vue:275-295）。
-- **窗口关闭降级链**：标题栏 X 先走原生关闭通道，失败回退前端关闭链，再失败才 `destroyCurrentWindow`（App.vue:258-273）。
+- **焦点模式提示的状态机**：进入后 3.5s 引导条、退出后 2s 提示，含定时器成对清理（`App.vue` 里对 `isFocusMode` 的 `watch`）。
+- **启动编排**：`initThemeOnly` → `windowSession.setup()` → `settingsStore.init()` + `syncMenuShortcuts` + `autoCheckForUpdate`（`App.vue` 的 `onMounted` 启动编排）。
+- **窗口关闭降级链**：标题栏 X 先走原生关闭通道，失败回退前端关闭链，再失败才 `destroyCurrentWindow`（`App.vue` 的 `handleClose`）。
 - **外部修改重载**：状态栏告警被点击 → `openDocumentWithPrompt(path)`（内含脏态确认，不会静默丢编辑）。
 - **大文档降级提示文案**：状态栏按 `isHeavyDocument()` 显示约号与悬停说明（见 §12.2）。
 - **Shell 集成副作用**：watch `shellIntegration` → 调用 register/unregister（**注意另有第二个入口**，见 §12.4）。

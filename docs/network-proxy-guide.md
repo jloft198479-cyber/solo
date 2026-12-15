@@ -177,7 +177,7 @@ curl -I https://github.com
 
 ### solo 的双重注入策略（v1.2.16+）
 
-solo 在 `src-tauri/src/updater.rs` 的 `detect_github_proxy()` 完成 3 级检测后，在 `src-tauri/src/lib.rs::run()` 中做了两件事（`detect_proxy_for_update` 命令封装，见 lib.rs:130）：
+solo 在 `src-tauri/src/updater.rs` 的 `detect_github_proxy()` 完成 3 级检测后，在 `src-tauri/src/lib.rs::run()` 中做了两件事（`detect_proxy_for_update` 命令封装，见 lib.rs）：
 
 ```rust
 // 1. 设置 HTTPS_PROXY 环境变量（macOS/Linux 的 reqwest 会读取）

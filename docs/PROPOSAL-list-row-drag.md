@@ -68,7 +68,7 @@ updates: [src/components/Editor/tiptap/editor.css, src/components/Editor/tiptap/
 
 | 模块 | 难度 | 风险 | 说明 |
 |---|---|---|---|
-| **① 换位逻辑**（把第 2 行挪到第 4 行） | 🟢 简单 | 低 | ProseMirror 成熟配方：一个事务里「删掉再插回」。约 30~50 行 |
+| **① 换位逻辑**（把第 2 项挪到第 4 项） | 🟢 简单 | 低 | ProseMirror 成熟配方：一个事务里「删掉再插回」。约 30~50 行 |
 | **② 鼠标拖拽手势**（按下 → 移动 → 松开） | 🟡 中等 | 中 | 要自己管鼠标事件、把鼠标坐标换算成文档位置、算插入点 |
 | **③ 落点指示线** | 🟢 简单 | 低 | 自绘一条绝对定位的细线即可（§四.4） |
 | **④ 把手放哪**（独立把手 vs 圆点本身） | 🔴 **偏难** | **高** | **本功能的真正难点**。见 §三 决策 1 |
@@ -100,7 +100,7 @@ updates: [src/components/Editor/tiptap/editor.css, src/components/Editor/tiptap/
 
 ### 4.1 换位怎么做 —— 一个事务、一次撤销、格式零改动
 
-**核心事实**：列表的层级与顺序**本来就是标准 Markdown**。把「第 3 行挪到第 1 行」在文件里就是**两行文本换个位置**，不产生任何新语法。
+**核心事实**：列表的层级与顺序**本来就是标准 Markdown**。把「第 3 项挪到第 1 项」在文件里就是**两行文本换个位置**，不产生任何新语法。
 
 ```
 操作前              操作后
@@ -131,14 +131,14 @@ view.dispatch(tr);
 - 插入序号：拿每行的 DOM 矩形（`getBoundingClientRect`）比鼠标 Y 与各行的垂直中点。
 - 边界：父列表只有 1 项时无事可做，直接不启动拖拽。
 
-> 注：solo 的 schema 允许同一列表里**混排**普通项与待办项（`(listItem | taskItem)+`，见 `editor-extensions.ts:246`）。因此「同层」只看**父列表是不是同一个**，不限制项的子类型——把普通项拖进一堆待办项里，schema 是允许的（视觉上少见，但不是错误）。
+> 注：solo 的 schema 允许同一列表里**混排**普通项与待办项（`(listItem | taskItem)+`，见 `editor-extensions.ts`）。因此「同层」只看**父列表是不是同一个**，不限制项的子类型——把普通项拖进一堆待办项里，schema 是允许的（视觉上少见，但不是错误）。
 
 ### 4.3 把手怎么出现 / 消失
 
 - 监听编辑器容器的 `mousemove`（rAF 节流），命中某个 `li p` 时，把一个**单例** `.list-drag-handle` 元素绝对定位到该行圆点的左侧。
 - `mouseleave` / 滚轮 / 窗口失焦 / 文档变化 → 隐藏。
 - **不做逐行 decoration**（见 §三 决策 4）。
-- 位置：现有折叠箭头 `.list-fold-toggle` 在 `left: -2.5em`（`editor.css:447`，鼠标悬停 `li p:hover` 才现，`:466`）。把手放到**更靠左**（约 `-3.6em`），与箭头**错开横向位置**，二者同现不打架（最终间距以真机视觉验收为准）。
+- 位置：现有折叠箭头 `.list-fold-toggle` 在 `left: -2.5em`（`editor.css` 的 `.list-fold-toggle`，鼠标悬停 `li p:hover` 才现）。把手放到**更靠左**（约 `-3.6em`），与箭头**错开横向位置**，二者同现不打架（最终间距以真机视觉验收为准）。
 
 ### 4.4 落点线怎么画
 
@@ -169,7 +169,7 @@ view.dispatch(tr);
 | 禁令 | 本方案如何遵守 |
 |---|---|
 | **#3 不许硬编码颜色** | 把手 / 指示线颜色全走 `--*` 主题 token |
-| **#8 组字态不许绕开 composition-freeze** | 把手做成**单例浮层、不逐行建 decoration**（从源头减少进入该区的扰动）；若实现中确需 decoration，**必须**走 `mapFrozenDecorations` + 稳定 `key`（照 `list-fold.ts:191-195 / 337`） |
+| **#8 组字态不许绕开 composition-freeze** | 把手做成**单例浮层、不逐行建 decoration**（从源头减少进入该区的扰动）；若实现中确需 decoration，**必须**走 `mapFrozenDecorations` + 稳定 `key`（照 `list-fold.ts` 的 `mapFrozenDecorations` 先例） |
 | **#5 / 5b schema / mark 契约** | **完全不动** schema / parser / serializer / mark，无需跑契约锁；但**要补一条换位后的 roundtrip 保真测试**（§八） |
 | **#10 不许猜失败原因** | 落点判定失败先看真实坐标/DOM，不猜 |
 | **#11 不许加守卫掩盖根因** | 非法落点**不生效**（用户可预期的行为），不是「塞个 if 兜住」 |
@@ -189,8 +189,8 @@ view.dispatch(tr);
 | **IME 候选窗扰动**（`KNOWN-ISSUES §二 #23` 同款） | 把手若逐行建 decoration 且无稳定 key，会在光标旁反复重建 DOM | 走 §三 决策 4：单例浮层；如退化为 decoration，必须带 key + 走 freeze |
 | **换位后折叠态错位** | 折叠某行再拖动它 | 折叠位置集合随事务 `map` 平移（`list-fold.ts::mapFolded`）；**加测试**验证「折叠的行被拖动后仍折叠」 |
 | **撤销要按两次** | 删除、插入分成两个事务 | 强制**单事务**（§4.1）；加测试断言 undo 一步还原 |
-| **大文档卡顿** | 50 万字文档里拖行 | 沿用 `isHeavyDocument()`（`document-scale.ts:39`）降级：大文档**不启用**拖拽与把手（同折叠/焦点模式的既有降级口径） |
-| **拖拽把文字拖成选区** | 没拦住浏览器默认行为 | 把手 `mousedown` 里 `preventDefault()` + `stopPropagation()`（照 `list-fold.ts:158-161` 的先例） |
+| **大文档卡顿** | 50 万字文档里拖行 | 沿用 `isHeavyDocument()`（`document-scale.ts`）降级：大文档**不启用**拖拽与把手（同折叠/焦点模式的既有降级口径） |
+| **拖拽把文字拖成选区** | 没拦住浏览器默认行为 | 把手 `mousedown` 里 `preventDefault()` + `stopPropagation()`（照 `list-fold.ts` 的先例） |
 | **有序列表序号乱掉** | 拖动 `1. 2. 3.` 的行 | 换位后序号**本应**重排（这是功能本身）；只需保证序列化输出合法 markdown（roundtrip 测试兜底） |
 | **换位引入多余空行 / 松紧列表变化** | 项与项之间原本有空行（loose list） | 换位只搬节点、不改编排；roundtrip 测试覆盖「loose list 换位后仍是 loose」 |
 
@@ -270,7 +270,7 @@ view.dispatch(tr);
 
 > **〔2026-10-10 复审补记，改本表前先看这里〕**
 > ① 「首项 / 末位：认领按键但**不动**」是**有意设计**（防按键穿透），不是静默失败——[`PROPOSAL-list-structure-fix.md`](./archive/PROPOSAL-list-structure-fix.md) 的方案 C 一度把它当 bug 要"顺带修"，已在该文档 §四 / §十 F-5 订正：**要改这条须先经简乐重新拍板**，不许挂在别的方案里带走。
-> ② 用户报的「母主题 `Alt+↑` 挪不动」真因是**列表被 Backspace 劈成两段**后，光标所在块已不是列表项 ⇒ `moveListItem` 在 `list-move.ts:56` 返回 **false（不认领）**、按键穿透，与本表「光标不在列表项内 → 不认领」同一语义。修好劈开即自然消失，**不需要在换位逻辑里加特判**。
+> ② 用户报的「母主题 `Alt+↑` 挪不动」真因是**列表被 Backspace 劈成两段**后，光标所在块已不是列表项 ⇒ `moveListItem` 在 `list-move.ts` 返回 **false（不认领）**、按键穿透，与本表「光标不在列表项内 → 不认领」同一语义。修好劈开即自然消失，**不需要在换位逻辑里加特判**。
 
 ### 落地文件
 

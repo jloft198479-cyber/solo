@@ -130,7 +130,7 @@ updates: [docs/LESSONS.md, docs/KNOWN-ISSUES.md, docs/INDEX.md, docs/archive/IME
 - **简乐两条关键纠正**（本人长期经验）：
   1. 该问题**概率性出现、无法按需复现**（原话：「你专门测，它不一定能暴露出来」）⇒ **人工刻意 A/B 本身不成立**；
   2. 失锚**多数发生在「移动窗口」时**。
-- **技术后果（推翻现护栏触发面）**：Windows **纯移动窗口不发 `resize`/`Resized`，只发 `Moved`**（源码事实：`tao` 的 `event_loop.rs:1210/1227`，本项目记忆与 `RELEASE_PROCESS` 均已载）⇒ 首版只挂 DOM `resize`，对「移动」**完全无感** ⇒ **一直在治非主因**。这与「首轮开着护栏仍 HIT」互相印证。
+- **技术后果（推翻现护栏触发面）**：Windows **纯移动窗口不发 `resize`/`Resized`，只发 `Moved`**（源码事实：`tao` 的 `event_loop.rs`，本项目记忆与 `RELEASE_PROCESS` 均已载）⇒ 首版只挂 DOM `resize`，对「移动」**完全无感** ⇒ **一直在治非主因**。这与「首轮开着护栏仍 HIT」互相印证。
 - **处置（当天完成，分支 `75c49e1`）**：
   1. 触发面：只缩放 → **移动 + 缩放**（订阅 Tauri `onMoved`/`onResized`，异步建立 + dispose 退订防泄漏；保留 DOM `resize` 兜底给非 Tauri / 测试场景）；
   2. 判据：人工 A/B → **被动探针对账**（见 2.6）；

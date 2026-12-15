@@ -106,7 +106,7 @@ updates: [docs/KNOWN-ISSUES.md, docs/BENCHMARK-editing-experience.md]
 
 **行为契约：**
 - 默认**完全惰性**：仅当 `localStorage.getItem('solo-perf') === '1'` 时启用；关闭时所有导出函数是直接 return 的空操作，零计时器零监听。
-- 启用时收集五个数：① 冷启动→可输入 ② 打开文件→可输入 ③ 按键→事务落地 p95 ④ **按键→上屏 p95** ⑤ 滚动帧率；另加序列化耗时（`performance.mark/measure` 包住 `useEditorSync.ts:120` 的 serializeMarkdown 调用）。
+- 启用时收集五个数：① 冷启动→可输入 ② 打开文件→可输入 ③ 按键→事务落地 p95 ④ **按键→上屏 p95** ⑤ 滚动帧率；另加序列化耗时（`performance.mark/measure` 包住 `useEditorSync.ts` 的 serializeMarkdown 调用）。
 - ③ 用 PM 插件测：`handleDOMEvents.keydown` 记时 → 下一个 `docChanged` 事务的 view.update 记差值，环形缓冲留最近 200 个样本，`console.table` 输出 p50/p95（**p95 用排序取位，不许拿区间上界冒充**）。
 - ④「上屏」采集定义：keydown 记 t0 → dispatch 后连等两次 `requestAnimationFrame`（第二帧覆盖样式/布局/绘制）记 t1，样本进同一环形缓冲。
   **回退一**：连续输入下双 rAF 被合并、采样率 <80% 时，改用 `PerformanceObserver('event')` 的 `processingEnd` 加首帧时间；
@@ -126,14 +126,14 @@ updates: [docs/KNOWN-ISSUES.md, docs/BENCHMARK-editing-experience.md]
 
 ## T1 · 零风险 A/B 批（平台层定性，测完还原）
 
-**Files:** `src-tauri/tauri.conf.json:24`（transparent）、`src/components/Editor/tiptap/editor.css:88`（text-rendering）、设置里的焦点模式开关。
+**Files:** `src-tauri/tauri.conf.json`（transparent）、`src/components/Editor/tiptap/editor.css`（text-rendering）、设置里的焦点模式开关。
 
 **三个 A/B（每个用 T0 的同一份 5 万字文档、同一段操作脚本）：**
 - [ ] **A1 透明窗**：`transparent: true → false` 临时改，dev 构建对比滚动 fps 与按键 p95。
       ⚠️ 这不是「零风险改法」是「零风险测量」：自绘标题栏/圆角/阴影依赖透明窗，**测完必须还原**；
       若差异 >10% 且要转正，另立任务评审窗口外观方案（含 IME 重锚护栏回归），不在本批。
-- [ ] **A2 optimizeLegibility**：注释掉 `editor.css:88` 一行，对比长文滚动 fps。中文 ligature 作用小，预期差异小；>10% 才转正（转正=删该行，属样式改动，跑 test:changed）。
-- [ ] **A3 焦点模式**：仅当简乐日常开着焦点模式才有意义（默认关，`stores/settings.ts:159`）；开/关各测一轮打字 p95。
+- [ ] **A2 optimizeLegibility**：注释掉 `editor.css` 一行，对比长文滚动 fps。中文 ligature 作用小，预期差异小；>10% 才转正（转正=删该行，属样式改动，跑 test:changed）。
+- [ ] **A3 焦点模式**：仅当简乐日常开着焦点模式才有意义（默认关，`stores/settings.ts`）；开/关各测一轮打字 p95。
 - [ ] 每项记录：改前数字 / 改后数字 / 差异% / 结论（锁定主因 or 排除）。**差异 ≤10% 一律判「不是主因」并还原**，不许恋战。
 - [ ] 全部还原后 `git status` 确认与测前一致（除测量记录），提交记录文档。
 
@@ -143,10 +143,10 @@ TSF flag 有效性从未验证）。**本批不碰 TSF**，见「未采纳清单
 
 ## T2 · 启动分包：把 Vue 从 tiptap-core 里摘出来
 
-**证据**：`vite.config.ts:35-41` 的 manualChunks 把 Vue 运行时 hoist 进 `tiptap-core`（dist 实测 426,768 B），
+**证据**：`vite.config.ts` 的 manualChunks 把 Vue 运行时 hoist 进 `tiptap-core`（dist 实测 426,768 B），
 入口静态依赖 + modulepreload ⇒ 窗口显示前被迫解析 ~579KB JS，懒加载被架空。
 
-**Files:** Modify `vite.config.ts:35-48`。
+**Files:** Modify `vite.config.ts`。
 
 **改法（确切代码）：**
 ```ts
@@ -157,7 +157,7 @@ manualChunks: (id: string) => {
   if (id.includes('@tiptap/vue-3') || id.includes('@tiptap/pm') || id.includes('@tiptap/core')) {
     return 'tiptap-core';
   }
-  // …其余分支原样保留，尤其 mermaid 不手动分包的注释约束（:44-47）一个字不动
+  // …其余分支原样保留，尤其 mermaid 不手动分包的注释约束（该注释约束）一个字不动
 ```
 
 - [ ] 改配置
@@ -173,14 +173,14 @@ manualChunks: (id: string) => {
 
 ## T3 · NodeView 内容相等守卫 + math-inline 空闲化
 
-**证据**：`mermaid-block.ts:518-524`、`math-block.ts:234-240`、`math-inline.ts:59,64-68`。
+**证据**：`mermaid-block.ts` / `math-block.ts` 的 `exitEdit` 与 `math-inline.ts` 的初始渲染路径。
 
 **Files:** Modify 上述三文件；Test `extensions/__tests__/mermaid.spec.ts`、`mermaid-math-exit.spec.ts` 追加用例。
 
 **行为契约：**
 - 三处 `update(updatedNode)` 在重渲前比对内容：mermaid/math-block 比 `updatedNode.textContent === node.textContent`（**先比再赋值 node**），math-inline 比 `attrs.latex`；相等 ⇒ 只更新 node 引用、`return true`，不 render。
-- **主题切换路径不受守卫影响**：`rerender()` 句柄（mermaid-block.ts:508-511）直调 renderMermaid，不走 update，保持强制重渲。
-- math-inline 初始渲染（:59）改「可见区同步、其余空闲」：视口内公式同步渲染（不进 idle，避免首屏空窗），
+- **主题切换路径不受守卫影响**：`rerender()` 句柄（mermaid-block.ts）直调 renderMermaid，不走 update，保持强制重渲。
+- math-inline 初始渲染改「可见区同步、其余空闲」：视口内公式同步渲染（不进 idle，避免首屏空窗），
   视口外公式排 `scheduleIdleRender`（与 math-block:225 同款，注意 destroyed 守卫）；可见性用块 rect 与滚动容器交集判定。
 - math-block 重渲闪烁（先 replaceChildren 再 await）：渲染到 detached 容器、完成后一次性替换（对齐 mermaid 双缓冲）。
 
@@ -196,17 +196,17 @@ manualChunks: (id: string) => {
 
 ## T4 · 大纲关面板停算 + 壳层减订阅
 
-**证据**：`useEditorSync.ts:74`（只挡 heavy+关）、`OutlinePanel.vue:172-184`（关了仍 v-for）、`App.vue:381`（全文当 prop）。
+**证据**：`useEditorSync.ts`（只挡 heavy+关）、`OutlinePanel.vue`（关了仍 v-for）、`App.vue`（全文当 prop）。
 
-**Files:** Modify `src/composables/useEditorSync.ts`、`src/components/Editor/OutlinePanel.vue`、`src/App.vue`、`src/components/Editor/MarkdownEditor.vue:112,802`。
+**Files:** Modify `src/composables/useEditorSync.ts`、`src/components/Editor/OutlinePanel.vue`、`src/App.vue`、`src/components/Editor/MarkdownEditor.vue`。
 
 **行为契约与改法：**
 - `skipOutline` 改为 `() => !outlineOpen()`（去掉 `isHeavyDocument() &&`）。**补算链路已存在无需新建**：
-  `MarkdownEditor.vue:952-959` 的 watch 在面板打开瞬间调 `emitOutlineNow`（useEditorSync.ts:165）。
+  `MarkdownEditor.vue` 的 watch 在面板打开瞬间调 `emitOutlineNow`（useEditorSync.ts）。
 - OutlinePanel 内容区（header 以下的 nav/empty）包 `v-if="isOpen"`；scroll-spy 已有停止逻辑不动。
 - **壳层减订阅（子步 b，可单独提交）**：App.vue 不再传 `:initial-content`；MarkdownEditor 删该 prop，
-  `createEditor` 只读 `fileStore.currentFile.content`（:802 现状已是 `fileStore... || props.initialContent`，删后半截）。
-  改前 grep `initialContent|initial-content` 全仓确认无第三处消费（当前仅 App.vue:381 与 MarkdownEditor.vue:112,802）。
+  `createEditor` 只读 `fileStore.currentFile.content`（现状已是 `fileStore... || props.initialContent`，删后半截）。
+  改前 grep `initialContent|initial-content` 全仓确认无第三处消费（当前仅 App.vue 与 MarkdownEditor.vue）。
   全文字符串从此不进 App 模板依赖图；isDirty 等轻信号保留。
 
 **Steps:**
@@ -220,7 +220,7 @@ manualChunks: (id: string) => {
 
 ## T5 · 图片尺寸运行时缓存（防顶动，不改文件）
 
-**证据**：`image.ts:457-464` 仅 markdown 带 `|WxH` 才预留。
+**证据**：`image.ts` 的 `formatImageDims`，仅 markdown 带 `|WxH` 才预留。
 
 **Files:** Modify `src/components/Editor/tiptap/extensions/image.ts`；Test `extensions/__tests__/image.spec.ts` 追加。
 
@@ -239,9 +239,9 @@ manualChunks: (id: string) => {
 
 ## T6 · markdown-input 增量化（中文打字主诉，敏感区）
 
-**证据**：`markdown-input.ts:262-270`（上屏 50ms 后置 forceCheck）→ `:300-301`（全 doc scanHeadings，:522）；
-`:406,:466`（每键两次段内光标前全文拷贝）。**已有基建**：`scanHeadingsInRange`（:557）、
-`scanChangedRanges`（:597）、pending heading 装饰增量维护（:158-174）——本任务是接线，不是发明。
+**证据**：`markdown-input.ts`（上屏 50ms 后置 forceCheck）→ 随后的全 doc `scanHeadings`；
+`findPendingInlineMark` / `convertPendingLink`（每键两次段内光标前全文拷贝）。**已有基建**：`scanHeadingsInRange`、
+`scanChangedRanges`、pending heading 装饰增量维护——本任务是接线，不是发明。
 
 **Files:** Modify `extensions/markdown-input.ts`；Test `extensions/__tests__/markdown-input.spec.ts`、`markdown-input-ime.spec.ts` 追加。
 **先读**：markdown-input.ts 全文 + `composition-freeze.ts` + `docs/sensitive-areas.md` 对应条目。
@@ -254,12 +254,12 @@ manualChunks: (id: string) => {
       正确性不靠 PR 论证，靠**随机编辑 fuzz 锁**：生成 2000 组含 `# `/`## `/`- ` 等未完成标记的随机编辑序列，
       每组逐步执行后比对「增量路径」与「同 doc 全扫 scanHeadings」的转换结果，必须逐字相等；
       fuzz 红即回退到全扫、只做 b/c。
-- [ ] **b. 段内拷贝上限**：`findPendingInlineMark`（:406）与 `convertPendingLink`（:466）的 textBetween 结果
+- [ ] **b. 段内拷贝上限**：`findPendingInlineMark`与 `convertPendingLink`的 textBetween 结果
       超过 `INLINE_SCAN_MAX_CHARS = 2000` 时只取**末尾** 2000 字符（所有 finder 正则均 `$` 锚定光标前末尾，
-      :82-92 与 :448 逐个核对后才许动；match 偏移换算回全段坐标，:384 的 fullStart 计算同步修正）。
+      逐个核对后才许动；match 偏移换算回全段坐标，:384 的 fullStart 计算同步修正）。
       超长行内 code span（>2000 字符）不再即时转换属可接受残余，登记 KNOWN-ISSUES。
 - [ ] **c. heavy 门控**：forceCheck 路径接入 `isHeavyDocument()`（document-scale.ts），heavy 档全扫降频到 60s。
-      60s 是防漂移保险丝、不是转换发现路径（装饰增量维护见 :158-174），**保留，不得删除或降级为调试断言**。
+      60s 是防漂移保险丝、不是转换发现路径（装饰增量维护见 `mapFrozenDecorations` 路径），**保留，不得删除或降级为调试断言**。
 
 **门禁**：`bun run test`（全量）+ vue-tsc + composition-freeze/markdown-input-ime/ime-anchor 三套件 +
 **真机中文手感**：20 万字文档微软拼音连续输入 5 分钟——候选窗不漂、`# ` 直输转标题、`**加粗**` 直输、
@@ -269,7 +269,7 @@ manualChunks: (id: string) => {
 
 ## T7 · 代码块编辑期防抖 + 大块门控
 
-**证据**：`code-block.ts:359-366`（每事务同步整块重染）、`:176`（规模门只管 auto 检测）。
+**证据**：`code-block.ts`（每事务同步整块重染）、同文件的规模门（只管 auto 检测）。
 
 **Files:** Modify `extensions/code-block.ts`；Test `extensions/__tests__/code-block.spec.ts` 追加。
 **先读**：code-block.ts 全文（尤其 apply/queueSweep/mergeChunks 与 HIGHLIGHT_CHUNK_META 通道）。
@@ -278,9 +278,9 @@ manualChunks: (id: string) => {
 - [ ] **a. 编辑期防抖**：apply 的 docChanged 分支对受影响块不再同步 highlightBlock，改为
       map 平移旧装饰 + 登记 dirty 块 + 排 120ms trailing 定时器（命名常量），到点 dispatch 带
       HIGHLIGHT_CHUNK_META 的 meta 事务走既有 mergeChunks 回填。**组字期（tracker.isFrozen）只 map 不排期**，
-      解冻后首个事务照常触发（现有 :330 语义保持）。打开/切文档的整篇替换路径（:352-356）不动。
+      解冻后首个事务照常触发（现有 :330 语义保持）。打开/切文档的整篇替换路径不动。
 - [ ] **b. 大块门控**：`SYNC_HIGHLIGHT_MAX_CHARS = 20000`——标注语言的块超此限也跳过同步重染、
-      直接进空闲补算队列（把 :176 的门从「仅 auto」扩为「auto 3000 / 标注语言 20000」两级，注释写清理由）。
+      直接进空闲补算队列（把 `code-block.ts` 的规模门从「仅 auto」扩为「auto 3000 / 标注语言 20000」两级，注释写清理由）。
 - [ ] 失败测试先行：块内输入后 120ms 内装饰只 map 不重建、到点回填正确；组字期零重建；20k+ 块走空闲。
 - [ ] 门禁：test:changed + vue-tsc + composition-freeze 套件 + 真机（500 行 JS 块内连续打字跟手、
       高亮 ≤200ms 跟上、组字期候选窗不漂）。反向校准。
@@ -290,7 +290,7 @@ manualChunks: (id: string) => {
 
 ## T8 · 搜索装饰预算
 
-**证据**：`useEditorSearch.ts:66-67,90,104`（编辑触发全扫+空事务）、search-highlight 全量重建。
+**证据**：`useEditorSearch.ts`（编辑触发全扫+空事务）、search-highlight 全量重建。
 
 **Files:** Modify `tiptap/useEditorSearch.ts`、`extensions/search-highlight.ts`；Test 对应 spec 追加。
 
@@ -298,7 +298,7 @@ manualChunks: (id: string) => {
 - [ ] 匹配总数 ≤ `SEARCH_DECORATION_BUDGET = 2000`：行为与现状完全一致。
 - [ ] 超预算：装饰只挂「当前索引 ±200」窗口；**匹配计数与跳转导航不受影响**（currentMatches 全量保留，
       跳转落窗外时重建窗口）。搜索面板关闭时不挂装饰（现状若已如此则核对确认）。
-- [ ] 空事务（:90）改为仅 search 插件识别的 meta 事务，减少无关插件 apply 空转——**先验证各插件 apply
+- [ ] 空事务改为仅 search 插件识别的 meta 事务，减少无关插件 apply 空转——**先验证各插件 apply
       对 meta 事务的行为不变**（逐个 grep getMeta 分支），验不动就保留空事务、只做预算。
 - [ ] 门禁：test:changed + vue-tsc + 真机（40 万字文档搜「的」数千命中：输入不卡、计数准、上一个/下一个全可达）。
 - [ ] 反向校准 + 提交 `perf(search): 超大命中数装饰预算化`
@@ -307,8 +307,8 @@ manualChunks: (id: string) => {
 
 ## T9 · 序列化分片（停顿窗不再独占，敏感区）
 
-**证据**：`useEditorSync.ts:104-127`（rIC 回调一次性跑完，续打保护只覆盖 didTimeout 分支）；
-`serializer.ts:1152-1160`（入口 = state.renderNode(doc) 一把梭）。
+**证据**：`useEditorSync.ts`（rIC 回调一次性跑完，续打保护只覆盖 didTimeout 分支）；
+`serializer.ts`（入口 = state.renderNode(doc) 一把梭）。
 
 **Files:** Modify `markdown/serializer.ts`（新增分片入口，**同步入口原样保留**）、`src/composables/useEditorSync.ts`；
 Test serializer 既有套件 + 新增分片等价锁。
@@ -320,7 +320,7 @@ Test serializer 既有套件 + 新增分片等价锁。
       **若读码发现顶层块间存在跨块状态依赖导致无法安全分片，停手报告，改做「仅 didTimeout 保护扩展到真空闲分支
       （timeRemaining()<10ms 即续排）」的保守版**，不许硬拆。
 - [ ] **字节等价锁**：对 fixtures 全量 + 构造的表格/脚注/列表嵌套形态，chunked 与同步产物逐字节相等（A 级行为锁）。
-- [ ] useEditorSync 的空闲回调改用 chunked；**代际契约不变**（:92-98）：每片执行前校验 editGeneration，
+- [ ] useEditorSync 的空闲回调改用 chunked；**代际契约不变**：每片执行前校验 editGeneration，
       变了即弃整批重排；`flushPendingSerialize`/关窗/保存闸口**仍走同步入口**，绝不等分片。
 - [ ] 门禁：**动 serializer ⇒ `bun run test` 全量 + `bun run test:full` 保真体检** + vue-tsc +
       真机（20 万字慢节奏打字 10 分钟无周期顿挫；刚敲一字马上 Ctrl+S 立即落盘；关窗脏提示准确）。
@@ -330,7 +330,7 @@ Test serializer 既有套件 + 新增分片等价锁。
 
 ## T10 · 字数中档降频
 
-**Files:** Modify `src/composables/useEditorSync.ts:34,145`、`src/components/Editor/document-scale.ts`（新增中档阈值常量）。
+**Files:** Modify `src/composables/useEditorSync.ts`、`src/components/Editor/document-scale.ts`（新增中档阈值常量）。
 
 **行为契约：**
 - [ ] 新常量 `WORD_COUNT_MID_CHARS = 50000`：文档 >5 万字且非 heavy 时，字数防抖 150ms → 1000ms；
@@ -344,7 +344,7 @@ Test serializer 既有套件 + 新增分片等价锁。
 
 ## T11 · 表格 cellToText 缓存
 
-**证据**：`serializer.ts:933,943` 同一 cell 两遍 cellToText（各建子 state 全量渲染）。
+**证据**：`serializer.ts` 同一 cell 两遍 cellToText（各建子 state 全量渲染）。
 
 **Files:** Modify `markdown/serializer.ts` 表格渲染段；Test 表格既有套件 + fixture。
 
@@ -358,7 +358,7 @@ Test serializer 既有套件 + 新增分片等价锁。
 
 ## T12 · 粘贴多遍 parse 收敛（先取证后动）
 
-**证据**：`markdown-paste.ts:316,354,377,460` 四个分支各自 parseMarkdown。
+**证据**：`markdown-paste.ts` 四个分支各自 parseMarkdown。
 
 **行为契约：**
 - [ ] **第一步只取证**：给四处 parse 加临时计数（诊断模式），真机粘贴 10 种形态（纯文本/表格/混合/代码/
@@ -406,7 +406,7 @@ Test serializer 既有套件 + 新增分片等价锁。
 - **Qoder S10 全部低频小项**：打开时 .tmp 目录扫描、主题切换两次强制重排、idle 批不看 deadline、
   滚动停 800ms 的 session 碎 IPC、CommandPalette mousemove 重渲——单次成本低或频率低，
   待 T0 数字证明某项进入用户感知前列再立项。
-- **Trae 场景 E「气泡菜单追光标」**：核实稿已证伪其打字成本（空选区早退，`MarkdownEditor.vue:635-639`），
+- **Trae 场景 E「气泡菜单追光标」**：核实稿已证伪其打字成本（空选区早退，`MarkdownEditor.vue`），
   仅「带选区滚动」时发生，属交互设计取舍，不改。
 
 ## 收尾验收（G3 之后，全部任务完成时）

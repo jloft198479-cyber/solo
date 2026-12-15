@@ -338,7 +338,7 @@ updates: [ARCHITECTURE.md, docs/KNOWN-ISSUES.md, src/commands/registry.ts, src/c
 | # | 文档写什么 | 代码是什么 | 影响 |
 | --- | --- | --- | --- |
 | 1 | `wiki/快速上手.md` / `wiki/图片与文档管理.md`：「文档修改后 **2 秒自动保存**」 | `settings.ts` `autoSave: false`（默认**关闭**）、`autoSaveInterval: 30`（30 秒）；`2000ms` 只是「已保存」提示的显示时长（`AUTOSAVE_STATUS_DISPLAY_MS`） | 🔴 高：用户以为有自动保存，实际默认不保存，**可能丢稿** |
-| 2 | `wiki/快捷键速查.md` / `wiki/编辑器功能指南.md` / `wiki/快速上手.md`：查找 `Mod+G`、替换 `Mod+Shift+G` | `registry.ts:350/360`：`Mod-f` / `Mod-h`（代码注释明确写了「旧默认 Mod-g 与跳转行心智冲突」） | 🟡 中：用户按键无效，文档三处同错 |
+| 2 | `wiki/快捷键速查.md` / `wiki/编辑器功能指南.md` / `wiki/快速上手.md`：查找 `Mod+G`、替换 `Mod+Shift+G` | `registry.ts` 的 `edit.find` / `edit.replace` 条目：`Mod-f` / `Mod-h`（代码注释明确写了「旧默认 Mod-g 与跳转行心智冲突」） | 🟡 中：用户按键无效，文档三处同错 |
 | 3 | `wiki/编辑器功能指南.md`「菜单『打印』」、`docs/TROUBLESHOOTING.md §5`「工具栏『导出 PDF』改名『打印』」 | **全仓无打印实现**（`src/` 无 print、Rust 菜单无该项）；v1.2.18 已连导出系统一起删 | 🟡 中：文档描述不存在的功能，用户会去找 | 
 | 4 | `wiki/快捷键速查.md` 声称「全部默认快捷键」 | 仅剩 `Mod+Backspace`（删特殊块）定义在块组件内（不在 registry）；**大纲 / 命令面板已于 2026-09-14 收编进 registry** | 🟢 低 |
 | 5 | `README.md` / `wiki/Home.md`：「618 pass / 34 design constraints」（硬编码测试数） | `KNOWN-ISSUES §二 #3` 明令**任何文档不要再硬编码测试数**，统一写「以 `bun run test` 为准」 | 🟢 低：违反自身纪律，数字必然漂移 |

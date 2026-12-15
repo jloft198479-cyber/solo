@@ -53,11 +53,11 @@ updates:
 ### 1.2 根因（#61）
 
 ```
-serializer.ts::atBlockStart()  (:141)
+serializer.ts::atBlockStart()
   └─ 判据 = 「行首，或行首的列表 marker / 引用前缀之后」
   └─ 而 cellToText 是在**子状态**里渲染格内内容的 ⇒ 该子状态输出为空
      ⇒ prefix === '' ⇒ return true  ⇒ 「格首」被当成「块首」
-        ⇒ escapeInline()  (:519) 的 ^([#+\->]) 与 ^(\d{1,9})([.)]) 开火
+        ⇒ escapeInline() 的 ^([#+\->]) 与 ^(\d{1,9})([.)]) 开火
 ```
 
 **本质**：`atBlockStart()` 缺了「这个位置到底是不是块语境」这一维。**表格单元格是行内语境**（GFM 规范：cell 内容只按行内解析），块语法在格内不存在。
@@ -84,7 +84,7 @@ serializer.ts::atBlockStart()  (:141)
 
 **可达性（不是只有 HTML 粘贴）**：把光标放进单元格后，`toggleBulletList` / `toggleOrderedList` / `toggleTaskList` / `toggleBlockquote` / `toggleCodeBlock` / `toggleHeading` **实测全部返回 `true` 且块落在格内**（`tableCell[bulletList]` 等）；`callout` 走 `wrapIn`、`math`/`mermaid` 走 `insertContent`，同样落格内。**斜杠菜单与命令面板走的就是这些命令。**
 
-**根因（#60）**：`cellToText`（`serializer.ts:819-836`）对非 `paragraph` / `heading` 子块走 `renderNode` ⇒ 把**块级语法**写进了单行容器；`#56` 只给 `heading` 开了 `renderInline` 的口子。
+**根因（#60）**：`cellToText`（`serializer.ts`）对非 `paragraph` / `heading` 子块走 `renderNode` ⇒ 把**块级语法**写进了单行容器；`#56` 只给 `heading` 开了 `renderInline` 的口子。
 
 ---
 
@@ -112,7 +112,7 @@ serializer.ts::atBlockStart()  (:141)
 
 **为什么这一行是安全的（已逐条查过）**：
 - **渲染不变**：格首的 `- ` / `> ` / `# ` 在 GFM 单元格里本就不成语法，转不转义显示都一样；
-- **不碰单元格必须的转义**：`\|`（会切开单元格）走的是**另一条**规则（`markTableCell()` / `:505`），不受影响；
+- **不碰单元格必须的转义**：`\|`（会切开单元格）走的是**另一条**规则（`markTableCell()` 那条规则），不受影响；
 - **不碰行内恒需转义**：`*` / `` ` `` / `[` / `~` 照旧转（所以 `| * 戊 |` 仍会变成 `| \* 戊 |`，这是**对的**）；
 - **列宽补空格是设计**（B5 记宽对齐），不算漂移。
 
@@ -157,7 +157,7 @@ serializer.ts::atBlockStart()  (:141)
 
 ### 5.1 全仓保真体检读数（2026-10-11 二次补测 —— 交付级，回应 Qoder「1788 不可交付」）
 
-**Qoder 指出的漏洞成立**：`fidelity-scan.spec.ts:123` 是 `describe.skipIf(!process.env.SOLO_FIDELITY_SCAN)`，平时不参与 `bun run test` ⇒ 单说「全仓 1788 绿」**没有覆盖** AGENTS §4 对 serializer 改动强制要求的全仓保真体检。补跑（扫 **131 份 md**）：
+**Qoder 指出的漏洞成立**：`fidelity-scan.spec.ts` 是 `describe.skipIf(!process.env.SOLO_FIDELITY_SCAN)`，平时不参与 `bun run test` ⇒ 单说「全仓 1788 绿」**没有覆盖** AGENTS §4 对 serializer 改动强制要求的全仓保真体检。补跑（扫 **131 份 md**）：
 
 | 时刻 | 有变化签名 | 二轮不收敛（G2 基线 2） | 结论 |
 |---|---|---|---|
@@ -170,7 +170,7 @@ serializer.ts::atBlockStart()  (:141)
 
 ### 5.2 多块格子的转义不对称（回应 §7.1，Qoder ③-2）
 
-`escapeInline` 里 `:523`/`:524` 两条**按 `\n`** 的规则不经过 `atBlockStart()` ⇒ 结构上确实存在不对称（补丁后「格内首行不转义、换行之后的行仍转义」）。**实测两种多行形态都不受影响**：
+`escapeInline` 里两条**按 `\n`** 的规则不经过 `atBlockStart()` ⇒ 结构上确实存在不对称（补丁后「格内首行不转义、换行之后的行仍转义」）。**实测两种多行形态都不受影响**：
 
 | 形态 | 实测 | 是否现不对称 |
 |---|---|---|
@@ -188,8 +188,8 @@ serializer.ts::atBlockStart()  (:141)
 
 | 环节 | 事实 | 出处 |
 |---|---|---|
-| 打开 | 基线存的是**编辑器序列化产物**（＝R1），**不是磁盘原文** | `MarkdownEditor.vue:371-373`（注释明写「parse→serialize 不是字节等价往返」） |
-| 因此 | 零编辑文档 `isDirty === false`、**自动保存不落盘** | `useEditorSync.ts:181-185` + `file.ts:66-72`（语义比对） |
+| 打开 | 基线存的是**编辑器序列化产物**（＝R1），**不是磁盘原文** | `MarkdownEditor.vue`（注释明写「parse→serialize 不是字节等价往返」） |
+| 因此 | 零编辑文档 `isDirty === false`、**自动保存不落盘** | `useEditorSync.ts` + `file.ts`（语义比对） |
 | 改写点 | Ctrl+S 保存，或**开着自动保存时的首次落盘**（用户随手改一个字就触发） | `useDocumentSession.ts` 保存链 |
 | 用户感受 | 以为只写了自己的那一处改动，**表格里被加的反斜杠一并静默落盘** | — |
 
@@ -218,7 +218,7 @@ serializer.ts::atBlockStart()  (:141)
 
 ## 7. 请第三方重点挑战的 5 条
 
-1. `inTableCell ⇒ atBlockStart() = false` 是否**漏掉**了某个「单元格里真的需要块首转义」的场景？请特别在 **① 一个格子里塞了多个块**（`renderNode` 会写出真实换行，`:523/:524` 那两条按 `\n` 的规则）与 **② 格内含 hardBreak / `<br>`** 两条路径上挑战。
+1. `inTableCell ⇒ atBlockStart() = false` 是否**漏掉**了某个「单元格里真的需要块首转义」的场景？请特别在 **① 一个格子里塞了多个块**（`renderNode` 会写出真实换行，`escapeInline` 里那两条按 `\n` 的规则）与 **② 格内含 hardBreak / `<br>`** 两条路径上挑战。
 2. B2 把 `tableCell.content` 收紧为 `paragraph` 后，`canReplaceWith` / `canJoin` / `lift` / `setBlockType` 这些**按父块类型做预判**的地方（见 `sensitive-areas §11 #22`）是否有连带影响？
 3. HTML 粘贴 `<td><ul>` / `<td><h1>` 在 B2 下会怎样——会不会**静默丢内容**？归一该放在哪一层（`parseHTML` / 粘贴中间件 / `cellToText` 兜底）？
 4. `taskList` 的 `[` 恒需转义造成的残留漂移（`- [ ] 项` → `- \[ ] 项`）值不值得再收一档？收的话风险是什么？
@@ -283,7 +283,7 @@ Qoder 出了独立复查 [`REVIEW-2026-10-11-单元格保真收口复查.md`](./
 
 ### 10.2 另一条产品级问题（新登记台账 §二 #63）
 
-`cellToText` 把格内换行与块间分隔一律写成 `<br>`，但 `parser.ts:113` 是 `html:false` ⇒ `:683-684` 的「`<br>` → `hardBreak`」**在打开文件这条路上是死代码**；既有锁 `roundtrip.spec.ts`「table cell hard break as br」还**明确断言**了这个字面行为。实测 `parseMarkdown('\| 甲<br>乙 \|')` ⇒ 文本节点 `"甲<br>乙"`。**⇒ B1 之后，每个多块格子的默认落盘形态重开后屏幕上是字面 `<br>` 标签。** 这不是本次引入（Shift+Enter 早就这样），但 B1 把它的可见面从「少见路径」升级成「默认形态」。
+`cellToText` 把格内换行与块间分隔一律写成 `<br>`，但 `parser.ts` 是 `html:false` ⇒ 里面对 `html_inline` / `<br>` → `hardBreak` 的处理**在打开文件这条路上是死代码**；既有锁 `roundtrip.spec.ts`「table cell hard break as br」还**明确断言**了这个字面行为。实测 `parseMarkdown('\| 甲<br>乙 \|')` ⇒ 文本节点 `"甲<br>乙"`。**⇒ B1 之后，每个多块格子的默认落盘形态重开后屏幕上是字面 `<br>` 标签。** 这不是本次引入（Shift+Enter 早就这样），但 B1 把它的可见面从「少见路径」升级成「默认形态」。
 **⚠️ 它与「深一层也补 `<br>`」的修法**直接冲突** ⇒ 分隔符选什么必须先定。**
 
 ### 10.3 锁为什么看不见（本轮最该记住的）
@@ -303,7 +303,7 @@ Qoder 出了独立复查 [`REVIEW-2026-10-11-单元格保真收口复查.md`](./
 ### 10.4 剩余修法（待拍板；Qoder §6 的 3 小刀 + 换尺子）
 
 1. **深一层补分隔** —— 把「块与块之间补分隔」的判断收进 `renderFlattenedInline` 的递归里，别分两处。（**依赖 10.2 的分隔符决定**）
-2. **`:570-571` 纳入门控** —— 与 `:566` 同族，一并在 `inTableCell` 下关闭。（格内的 `\n` 马上会被换成 `<br>`，那点转义永远不会被需要 ⇒ 等价安全）
+2. **`escapeInline` 里那两条按 `\n` 的规则纳入门控** —— 与同函数另一条同族，一并在 `inTableCell` 下关闭。（格内的 `\n` 马上会被换成 `<br>`，那点转义永远不会被需要 ⇒ 等价安全）
 3. **`checked` / `start` 明写取舍** —— 要么在拍平时补 `[x]` / 编号字面量，要么在 §6「明确不改什么」里加一行「勾与编号不保」。**这是产品决定，不是技术决定。**
 4. **锁换尺子**（见 10.3）。
 
