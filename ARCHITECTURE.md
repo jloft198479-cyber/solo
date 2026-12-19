@@ -119,7 +119,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 **三条铁律**（来自 `architecture.md`，代码已贯彻）：
 1. 前端业务逻辑**不直接**调 `invoke`/`listen`/`emit`，全部走 `services/tauri/`。
 2. Rust 命令返回**结构化 DTO** 和 `AppError`，不返回裸字符串。
-3. 通用桌面能力**优先用 Tauri 官方插件**（store / window-state / dialog / opener / cli / clipboard）。
+3. 通用桌面能力**优先用 Tauri 官方插件**（store / window-state / dialog / opener）。
 
 ### 绝不简化掉的清单（安全 / 鲁棒底线）
 
@@ -247,8 +247,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 │   │       └── desktop.rs        #     register/unregister_shell_new（Windows）
 │   ├── capabilities/             #   权限配置
 │   │   ├── default.json          #     默认权限基座
-│   │   ├── main-window.json      #     主窗口权限白名单
-│   │   └── secondary-window.json #     多窗口（main-* label）权限
+│   │   └── window.json           #     主窗口 + 多窗口（editor-*）权限白名单
 │   ├── tauri.conf.json           #   Tauri 配置（productName=solo）
 │   └── Cargo.toml
 │
@@ -267,8 +266,8 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 
 按顺序做四件事：
 
-1. **注册插件**：opener、dialog、clipboard-manager、cli、store、window-state（持久化 SIZE/POSITION/MAXIMIZED）、updater（自动更新，见 `autoCheckForUpdate`）。
-2. **`setup()`**：管理 state → 回收早期开打请求 → 解析 CLI/raw args → 建菜单 → 挂关闭拦截 →（macOS）设置窗口背景。
+1. **注册插件**：opener、dialog、store、window-state（持久化 SIZE/POSITION/MAXIMIZED）、updater（自动更新，见 `autoCheckForUpdate`）。
+2. **`setup()`**：管理 state → 回收早期开打请求 → 解析 raw args → 建菜单 → 挂关闭拦截 →（macOS）设置窗口背景。
 3. **`invoke_handler`**：注册命令（**数量以 `lib.rs` 的 `generate_handler!` 为准，勿在文档硬编码**）。
 4. **`run()` 回调**：macOS/iOS 的 `Opened { urls }` 事件转成开打请求。
 
@@ -362,11 +361,11 @@ invokeCommand<T>(command: TauriCommandName, args?): Promise<T>
 
 > **已知的既有例外（现状记录，非规范）**：会话记忆不走 composable —— `CommandPalette.vue` 直接 `readDocumentSession()` 取最近文件、`MarkdownEditor.vue` 直接记录/恢复阅读位置（数据只在少数两处用、且要「随手写随时读」，见 §12.1）。除此之外的 IPC 一律经 composable 或 store；**新增领域数据时先想清楚要不要进 store，别默认复制这条捷径**。
 
-> 旧文档提到的 `opener.ts` / `os.ts` / `webview.ts` / `window-state.ts` / `event-names.ts` **均不存在**——Tauri 官方插件（opener/dialog/clipboard/window-state）已由各封装文件直接调用，无需额外薄封装层。
+> 旧文档提到的 `opener.ts` / `os.ts` / `webview.ts` / `window-state.ts` / `event-names.ts` **均不存在**——Tauri 官方插件（opener/dialog/window-state）已由各封装文件直接调用，无需额外薄封装层。
 
 ### 5.4 能力权限（`capabilities/`）
 
-`main-window.json` / `secondary-window.json` 是**最小权限白名单**：只放行实际用到的 core 权限 + 插件权限（event/window/dialog/store/clipboard 等）。新增需要 IPC 能力的功能，要同步在此登记。
+`window.json` 是**最小权限白名单**（同时匹配 `main` 与 `editor-*` 窗口）：只放行实际用到的 core 权限 + 插件权限（event/window/dialog/store/window-state 等）。新增需要 IPC 能力的功能，要同步在此登记。
 
 ---
 

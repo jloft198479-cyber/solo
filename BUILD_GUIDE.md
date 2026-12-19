@@ -408,7 +408,7 @@ call M:\VS\BuildTools\VC\Auxiliary\Build\vcvars64.bat
 
 ### 6.12 `cargo build --release` 产出的 exe 在 release 下加载不到前端
 
-**现象**：本地 `cargo build --release` 出的 `solo.exe` 启动后窗口空白，CDP 里页面停在 `chrome-error://chromewebdata/`；前端从未挂载 ⇒ `startup_ready` 不来 ⇒ 窗口靠 10 秒兜底才强制显示；命令行参数里的文档路径「收到了但没打开」（Rust 侧日志有 `startup cli file arg=...`，却永远没有 `startup_ready`）。
+**现象**：本地 `cargo build --release` 出的 `solo.exe` 启动后窗口空白，CDP 里页面停在 `chrome-error://chromewebdata/`；前端从未挂载 ⇒ `startup_ready` 不来 ⇒ 窗口靠 10 秒兜底才强制显示；命令行参数里的文档路径「收到了但没打开」（Rust 侧日志有 `startup paths from raw args=...`，却永远没有 `startup_ready`）。
 
 **原因**：Tauri v2 的 release 构建要用 `custom-protocol` feature 才会走**内嵌资源**；少了它，release 下仍按 dev 语义去找 `devUrl`（`http://localhost:1420`），没有开发服务器就必然失败。本仓库 `Cargo.toml` 未声明 `[features] custom-protocol`，所以 `tauri build`（CI 发版用的就是它）是用 `--features tauri/custom-protocol` 传下去的 —— 手工 `cargo build` 不会自动带上。
 
@@ -517,8 +517,6 @@ Bun:
 tauri = "2" (actually 2.11.2)
 tauri-plugin-opener = "2" (2.5.4)
 tauri-plugin-dialog = "2.7.1" (2.7.1)
-tauri-plugin-clipboard-manager = "2" (2.3.2)
-tauri-plugin-cli = "2" (2.4.1)
 tauri-plugin-store = "2.4.3" (2.4.3)
 tauri-plugin-window-state = "2.4.1" (2.4.1)
 serde = "1" (with derive)
@@ -537,7 +535,6 @@ windows-core = "0.61"           # Windows only
 @tauri-apps/plugin-store: ^2.4.3
 @tauri-apps/plugin-window-state: ^2.4.1
 @tauri-apps/plugin-dialog: ^2.7.1
-@tauri-apps/plugin-clipboard-manager: ^2.3.2
 @tauri-apps/plugin-opener: ^2.5.4
 @tauri-apps/plugin-updater: ^2.10.0
 vue-tsc: ^3.3.4

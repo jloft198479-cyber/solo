@@ -7,7 +7,7 @@ use crate::error::AppError;
 /// 为什么需要它：WebView2 的粘贴事件 `event.clipboardData` 经常不带 `text/html`
 /// （外部应用 / 跨源复制尤其如此），且 `navigator.clipboard.read()` 在桌面 webview
 /// 里不可靠。因此粘贴保格式的最后可靠来源是【系统剪贴板本身】，由 Rust 直接读取
-/// （arboard 是 clipboard-manager 插件的底层依赖，本机已存在，无需新增依赖）。
+/// （arboard 已是项目直接依赖，无需新增依赖）。
 ///
 /// 无 HTML / 剪贴板不可用 → 返回 `Ok(None)`，前端自行降级为 markdown / 纯文本。
 ///

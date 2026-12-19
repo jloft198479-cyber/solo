@@ -314,8 +314,6 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_cli::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(updater.build())
         .plugin(
@@ -367,26 +365,6 @@ pub fn run() {
                         paths: raw_paths,
                         source: AppOpenSource::Cli,
                     });
-                }
-            }
-
-            use tauri_plugin_cli::CliExt;
-            if let Ok(matches) = app.cli().matches() {
-                if let Some(file_arg) = matches.args.get("file") {
-                    if let Some(file_path) = file_arg.value.as_str() {
-                        append_startup_log(
-                            Some(&app.handle()),
-                            format!("startup cli file arg={}", file_path),
-                        );
-                        if let Some(file_path) = normalize_open_path(file_path, None) {
-                            if let Some(state) = app.try_state::<StartupOpenRequests>() {
-                                let _ = state.merge(AppOpenPathsPayload {
-                                    paths: vec![file_path],
-                                    source: AppOpenSource::Cli,
-                                });
-                            }
-                        }
-                    }
                 }
             }
 

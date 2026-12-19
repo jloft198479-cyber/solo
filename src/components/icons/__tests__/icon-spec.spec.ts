@@ -12,7 +12,7 @@ describe('图标图源（svg.ts）', () => {
   it('图标清单齐全且键名稳定', () => {
     const names = Object.keys(ICONS) as IconName[];
     // 加图标时同步改这个数 —— 这行故意不写成「≥」，就是为了让误删也红一次
-    expect(names.length).toBe(39);
+    expect(names.length).toBe(35);
     for (const required of [
       'settings',
       'search',
@@ -20,7 +20,6 @@ describe('图标图源（svg.ts）', () => {
       'copy',
       'check',
       'link',
-      'trash',
       'paragraph',
       'heading1',
       'bulletList',

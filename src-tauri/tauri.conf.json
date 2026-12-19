@@ -74,16 +74,6 @@
       "endpoints": [
         "https://github.com/jloft198479-cyber/solo/releases/latest/download/latest.json"
       ]
-    },
-    "cli": {
-      "args": [
-        {
-          "name": "file",
-          "index": 1,
-          "takesValue": true,
-          "description": "Markdown file to open"
-        }
-      ]
     }
   }
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "main-window",
-  "description": "Capability for the main application window",
-  "windows": ["main"],
+  "identifier": "window",
+  "description": "Capability for main and secondary editor windows",
+  "windows": ["main", "editor-*"],
   "permissions": [
     "core:event:allow-emit",
     "core:event:allow-listen",
@@ -17,7 +17,6 @@
     "core:window:allow-set-title",
     "core:window:allow-set-fullscreen",
     "core:window:allow-set-theme",
-    "core:window:allow-toggle-maximize",
     "core:window:allow-start-resize-dragging",
     "core:window:allow-unmaximize",
     "dialog:allow-confirm",
@@ -30,7 +29,6 @@
     "store:allow-load",
     "store:allow-save",
     "store:allow-set",
-    "window-state:allow-save-window-state",
-    "clipboard-manager:allow-write-html"
+    "window-state:allow-save-window-state"
   ]
 }

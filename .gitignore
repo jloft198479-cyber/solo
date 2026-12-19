@@ -74,19 +74,10 @@ performance-*.md
 # Personal viewing doc (not part of the product, keep local only)
 docs/solo-tour.html
 
-# v2 prototype (separate project copy)
-solo-v2/
-
 # UI design mockups (keep local-only, not part of the repo)
 design-samples/
 # 外层辅助/私有文件（搬迁后留在仓库根，不提交）
-.trash-垃圾站/
-.write-the-fuck-link-index.json
-.write-the-fuck-order.json
-.archive-档案室/
 .archive/
-.reltmp/
-solo_1.2.22_x64-setup.sig
 
 # 本地沙盒 / 审查工具产物（不进仓库）
 .dumate/
@@ -101,3 +92,7 @@ desktop.ini
 
 # 官网早期草稿目录（非线上真源，不进 git）
 website/
+
+# 本地营销素材（不进仓库，保留本地文件）
+marketing/
+图片/
