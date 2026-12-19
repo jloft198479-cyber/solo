@@ -96,3 +96,8 @@ website/
 # 本地营销素材（不进仓库，保留本地文件）
 marketing/
 图片/
+solo营销图片/
+
+# 本地临时/工具产物
+.write-the-fuck-order.json
+.trae-html-share-packages/
