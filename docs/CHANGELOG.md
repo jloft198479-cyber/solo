@@ -22,18 +22,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Changed
-
-- **大文档降级阈值由 50 万字下调到 20 万字**：`HEAVY_DOC_CHARS` 改 `200_000`，收益与代价（IME 候选窗暴露面扩大）见 `ARCHITECTURE.md` §12.2 与 `document-scale.ts` 头注释。
-- **清理未使用的字体命令**：删除 `save_font_cache`（Rust 命令 / 前端命令名 / IPC 封装同步移除），并顺手做了一轮轻量去重；命令表与 `generate_handler!` 仍双向一致。
-
-### Fixed
-
-- **`.md` 文件图标变成通用空白白页**（KNOWN-ISSUES #84）：安装钩子原「读出旧值再追加 `,0`」，每装一次多一个字段；改为整体覆盖 `$INSTDIR\${MAINBINARYNAME}.exe,0`，与 Rust 运行时写法逐字节一致，连带消除每次启动重写 + `SHChangeNotify` 导致的桌面文件夹闪动。**待下次发版确认 `release.yml` 首次真实编译通过。**
+## [1.2.70] - 2026-12-28
 
 ### Added
 
+- **未保存内容影子草稿与崩溃后一键恢复**：强杀、断电或误关窗口丢掉的未保存内容，下次启动顶部黄条一键取回。草稿原子落盘到 solo 自己的数据目录（保留 7 天、上限 20 份、单份 16MB），原文件还在就挂回原路径并走既有冲突检查，已删则降级为未命名文档另存为。
 - 性能测速工具（`scripts/perf/`：`measure.mjs` / `mem-attrib.mjs` / `heavy-sim.mjs` / `gen-corpus.mjs`），原始数据落 `outputs/perf/`，不进版本库。
+
+### Changed
+
+- **大文档降级阈值由 50 万字下调到 20 万字**：`HEAVY_DOC_CHARS` 改 `200_000`，收益与代价（IME 候选窗暴露面扩大）见 `ARCHITECTURE.md` §12.2 与 `document-scale.ts` 头注释。
+- **可打开文档后缀收拢为前后端各一处真理源**：前端 `documentPath.ts` 的 `DOCUMENT_EXTENSIONS` 与 Rust `document.rs` 的 `OPEN_EXTENSIONS`，其余判断后缀处一律引用，并新增前后端清单一致性测试。唯一行为变化：改名输入大写后缀（如 `NOTE.MD`）不再叠成 `NOTE.MD.md`。
+- **清理未使用的字体命令**：删除 `save_font_cache`（Rust 命令 / 前端命令名 / IPC 封装同步移除），并顺手做了一轮轻量去重；命令表与 `generate_handler!` 仍双向一致。
+- 精简依赖、脚本与仓库体积；移除未使用的 `plugins.fs` 配置段。
+- 清理 9 处死代码（用户零感知）。
+
+### Fixed
+
+- **`.md` 文件图标变成通用空白白页**（KNOWN-ISSUES #84）：安装钩子原「读出旧值再追加 `,0`」，每装一次多一个字段；改为整体覆盖 `$INSTDIR\${MAINBINARYNAME}.exe,0`，与 Rust 运行时写法逐字节一致，连带消除每次启动重写 + `SHChangeNotify` 导致的桌面文件夹闪动。
+- **用户亲手点的保存失败一律弹框**：关窗选「保存」与冲突后点「强制覆盖」两处调用丢失手动触发标记，失败只在状态栏闪一下；`saveCurrentDocument` 改为必填 `trigger`（`'manual' | 'auto'`），自动保存的降级行为不变。
+- **远程图片下载的每一跳重定向都过地址校验**：原先只校验首跳，公网图片 302 到内网地址即可绕过 SSRF 防护；现首跳与每一跳（上限 10 跳）共用同一套协议与内网/回环主机拦截规则。
+- **冷启动首帧不再从书卷渐变到石墨色**：启动后首次主题切换不播放渐变动画，消除约 200ms 闪变；手动切换仍保留渐变效果。
 
 ### Docs
 
