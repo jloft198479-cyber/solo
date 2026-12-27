@@ -74,9 +74,9 @@ updates: [src/stores/file.ts, src-tauri/src/commands/document.rs, src-tauri/src/
 
 前端传入的路径与 URL **不可直接采信**：恶意文档内容（如构造的 `image src`）能诱导命令越权读写文件或向内网发请求。当前闸门：
 
-- **扩展名白名单**（`validate_document_extension`，大小写不敏感）：读 `md/markdown/txt`（与 `lib.rs` 的 `supported_open_path` 同源，新增可编辑类型两处都要改）；写多一个 `json`——「导出主题模板」复用 `save_document` 写 `.json`。本地绝对路径本身是合法用例（用户引用 `D:/docs/x.md`），故**只卡扩展名，不做目录约束**。
+- **扩展名白名单**（`validate_document_extension`，大小写不敏感）：读 `md/markdown/txt`（Rust 侧唯一真理源是 `commands/document.rs` 的 `OPEN_EXTENSIONS`，`lib.rs` 的 `supported_open_path` 与改名去后缀都复用它；前端同源于 `src/utils/documentPath.ts`，两边一起改，有 spec 读源码比对）；写多一个 `json`——「导出主题模板」复用 `save_document` 写 `.json`。本地绝对路径本身是合法用例（用户引用 `D:/docs/x.md`），故**只卡扩展名，不做目录约束**。
 - `validate_image_asset_path`：先 `canonicalize`（解析符号链接/`..`）再校验 `is_file` 与扩展名，**防 `evil.png → /etc/passwd` 绕过**。只在 8 种图片扩展名白名单内放行（`png/jpg/jpeg/gif/webp/svg/bmp/ico`；v1.2.27 从 6 种扩到 8 种补齐 `.bmp/.ico`，此前文档写「6 种」已滞后）。`import_document_image` 的 source 也走它，防止把任意文件拷进资产目录。**这 8 种是三处硬编码**——Rust `IMAGE_EXTENSIONS`、前端 `editor-image-drop.ts` 的 `supportedImageExtensions`、Rust `mime_to_extension` 的返回值必须一致，否则会出现「能保存但显示失败」（`.bmp/.ico` 当初就是这么踩到的）。
-- `validate_remote_image_url`：限 http/https + 拦截**字面量**内网主机（回环/私有/链路本地/组播、`localhost`/`.local`/`.internal`、云元数据 `169.254.169.254`，含 IPv4 内嵌 IPv6 形式）。
+- `validate_remote_image_url`：限 http/https + 拦截**字面量**内网主机（回环/私有/链路本地/组播、`localhost`/`.local`/`.internal`、云元数据 `169.254.169.254`，含 IPv4 内嵌 IPv6 形式）。放行规则本体是 `check_remote_image_url`，**每一跳重定向也过同一套规则**（`image_redirect_policy`）——reqwest 默认不限重定向目标，只校验首跳时公网图片 302 到内网即可绕过（2026-12-28 补；单测 `redirect_to_blocked_host_is_rejected` 真发一次 302 请求，拿掉策略即转红）。
 - `validate_font_url`：限 https，**刻意不做主机白名单**——GitHub release 会 302 跳到 `objects.githubusercontent.com`，白名单会打断下载（字体链路有「连修四版才修对」的历史，不再引入新失效面）。
 
 **改动铁律**：

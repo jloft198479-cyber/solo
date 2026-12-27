@@ -59,20 +59,54 @@ fn is_blocked_host(host: &str) -> bool {
     }
 }
 
-/// 校验远程图片 URL：只允许 http/https，且主机不能是字面量的本机/内网地址。
-/// 在发起请求前把关，避免恶意文档诱导编辑器对本地服务或云元数据端点代发请求。
-fn validate_remote_image_url(raw: &str) -> Result<Url, AppError> {
-    let url = Url::parse(raw.trim()).map_err(|_| AppError::validation("无效的图片 URL"))?;
+/// 远程图片地址的放行规则（首跳与每一跳重定向共用）：只允许 http/https，且主机不能是
+/// 字面量的本机/内网地址。返回静态文案，便于重定向策略直接引用。
+fn check_remote_image_url(url: &Url) -> Result<(), &'static str> {
     if !matches!(url.scheme(), "http" | "https") {
-        return Err(AppError::validation("仅支持 http/https 图片链接"));
+        return Err("仅支持 http/https 图片链接");
     }
     match url.host_str() {
         Some(host) if is_blocked_host(host) => {
-            Err(AppError::validation("出于安全考虑，不加载本机或内网地址的图片"))
+            Err("出于安全考虑，不加载本机或内网地址的图片")
         }
-        Some(_) => Ok(url),
-        None => Err(AppError::validation("图片 URL 缺少主机名")),
+        Some(_) => Ok(()),
+        None => Err("图片 URL 缺少主机名"),
     }
+}
+
+/// 校验远程图片 URL：在发起请求前把关，避免恶意文档诱导编辑器对本地服务或云元数据端点代发请求。
+fn validate_remote_image_url(raw: &str) -> Result<Url, AppError> {
+    let url = Url::parse(raw.trim()).map_err(|_| AppError::validation("无效的图片 URL"))?;
+    check_remote_image_url(&url).map_err(AppError::validation)?;
+    Ok(url)
+}
+
+/// 请求超时。
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// 最多跟随几跳重定向（与字体下载同口径）。
+const MAX_REDIRECTS: usize = 10;
+
+/// 重定向策略：每一跳都过同一套地址校验。reqwest 默认会跟最多 10 跳且不限目标主机，
+/// 只校验首跳时，公网图片 302 到 `http://127.0.0.1:…` 就能把「不替恶意文档访问内网」绕过去
+///（字体下载在审计 R-4 已为同类问题加过策略）。
+fn image_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() > MAX_REDIRECTS {
+            attempt.error("图片重定向次数过多")
+        } else if let Err(message) = check_remote_image_url(attempt.url()) {
+            attempt.error(message)
+        } else {
+            attempt.follow()
+        }
+    })
+}
+
+/// 图片客户端的装配（超时、UA、重定向策略都在这里定死）。测试用它另起一个不走系统代理的实例。
+fn image_client_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        .timeout(REQUEST_TIMEOUT)
+        .redirect(image_redirect_policy())
 }
 
 fn image_client() -> Result<reqwest::Client, AppError> {
@@ -80,9 +114,7 @@ fn image_client() -> Result<reqwest::Client, AppError> {
         return Ok(client.clone());
     }
 
-    let client = reqwest::Client::builder()
-        .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-        .timeout(std::time::Duration::from_secs(30))
+    let client = image_client_builder()
         .build()
         .map_err(|error| AppError::Network(format!("创建客户端失败: {}", error)))?;
 
@@ -239,9 +271,40 @@ pub fn cleanup_remote_image_cache(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{plan_cache_eviction, validate_remote_image_url, MAX_REMOTE_IMAGE_BYTES};
+    use super::{image_client_builder, plan_cache_eviction, validate_remote_image_url, MAX_REMOTE_IMAGE_BYTES};
     use std::path::PathBuf;
     use std::time::{Duration, SystemTime};
+
+    /// 起一个本地 HTTP 服务：对前两个连接都回 302 到 `location`，返回首跳地址。
+    /// 用来模拟「公网图片 302 到内网」：首跳直连本机（测试里绕开首跳校验），看后续跳会不会被拦。
+    fn spawn_redirecting_server(location: String) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(2) {
+                let Ok(mut stream) = stream else { continue };
+                let mut request = [0u8; 1024];
+                let _ = stream.read(&mut request);
+                let response = format!(
+                    "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+        format!("http://{addr}/start.png")
+    }
+
+    /// 把错误连同它的 source 链拼成一段文本：reqwest 的重定向错误把原因放在 source 里。
+    fn error_text(error: &(dyn std::error::Error + 'static)) -> String {
+        let mut text = error.to_string();
+        let mut source = error.source();
+        while let Some(inner) = source {
+            text.push_str(&inner.to_string());
+            source = inner.source();
+        }
+        text
+    }
 
     #[test]
     fn validate_remote_image_url_allows_public_urls() {
@@ -295,6 +358,27 @@ mod tests {
     #[test]
     fn remote_image_cap_is_ten_megabytes() {
         assert_eq!(MAX_REMOTE_IMAGE_BYTES, 10 * 1024 * 1024);
+    }
+
+    /// 重定向到本机/内网地址必须被拦下。
+    ///
+    /// 做法是真的发一次请求：本地起一个只回 302 的服务，首跳直连它（绕开首跳校验），
+    /// 302 指向 `127.0.0.1`——只有「每一跳都校验」才拦得住，只校验首跳的旧实现会跟过去。
+    #[tokio::test]
+    async fn redirect_to_blocked_host_is_rejected() {
+        let first_hop = spawn_redirecting_server("http://127.0.0.1:9/secret.png".to_string());
+        let client = image_client_builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+
+        let error = client.get(&first_hop).send().await.unwrap_err();
+
+        assert!(
+            error_text(&error).contains("不加载本机或内网地址的图片"),
+            "应被重定向策略拦下，实际: {error}"
+        );
     }
 
     fn entry(name: &str, age: Duration, size: u64) -> (PathBuf, SystemTime, u64) {
