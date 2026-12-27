@@ -368,7 +368,7 @@ describe('useDocumentSession', () => {
     const { useDocumentSession } = await import('../useDocumentSession');
     const session = useDocumentSession({ resetViewMode: vi.fn() });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).not.toHaveBeenCalled();
   });
 
@@ -401,7 +401,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => false, // 关掉快路径，逼出内容比对
     });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).not.toHaveBeenCalled();
   });
 
@@ -428,7 +428,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => false,
     });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).toHaveBeenCalledTimes(1);
     // 写下去的是 LF 全文，原文的 \r 一个都不剩
     expect(saveDocumentMock.mock.calls[0][1]).not.toContain('\r');
@@ -448,7 +448,7 @@ describe('useDocumentSession', () => {
     const { useDocumentSession } = await import('../useDocumentSession');
     const session = useDocumentSession({ resetViewMode: vi.fn() });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).toHaveBeenCalledTimes(1);
   });
 
@@ -488,7 +488,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => false,
     });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).toHaveBeenCalledTimes(1);
     expect(saveDocumentMock.mock.calls[0][1]).toBe('磁盘原文＋刚敲的一个字');
   });
@@ -514,7 +514,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => false,
     });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     expect(saveDocumentMock).not.toHaveBeenCalled();
     expect(fileStoreState.currentFile.isDirty).toBe(false);
   });
@@ -546,7 +546,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => true,
     });
 
-    await expect(session.saveCurrentDocument(false, true)).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(true);
     // 磁盘上确实只有快照 v1（不许事后追写，那属另一个话题）
     expect(saveDocumentMock.mock.calls[0][1]).toBe('v1');
     // 修复前：markSaved(v1) 把基线拉回 v1 并清了脏 ⇒「已保存」是假的，
@@ -576,7 +576,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => true,
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(true);
     // 只有 persistDocument 取快照这一次：store 没被中途改动 ⇒ 保存后的 P1-② 复查不得触发。
     // 这条锁的意义是「有自动保存的会话里，每一次保存都多跑一遍全文序列化」不能发生。
     expect(getContentMock).toHaveBeenCalledTimes(1);
@@ -606,7 +606,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(true);
     expect(saveDocumentMock).toHaveBeenNthCalledWith(
       1,
       '/tmp/demo.md',
@@ -653,7 +653,7 @@ describe('useDocumentSession', () => {
       getContent: () => 'draft',
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(false);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(false);
     expect(confirmMock).not.toHaveBeenCalled();
     expect(saveDocumentMock).toHaveBeenCalledTimes(1);
     expect(messageMock).toHaveBeenCalledWith(
@@ -687,7 +687,7 @@ describe('useDocumentSession', () => {
       getContent: () => '编辑器里的新内容',
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(false);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(false);
     // 基线仍是磁盘内容（未被提前回写），脏标保持 —— 关窗闸口会如实拦截
     expect(fileStoreState.currentFile.content).toBe('磁盘基线');
     expect(fileStoreState.currentFile.isDirty).toBe(true);
@@ -716,7 +716,7 @@ describe('useDocumentSession', () => {
       getContent: () => '编辑器新内容',
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(true);
     // 第 5 参 = 当前文档的 layout。本文件的 currentFile 字面量都不带 layout 字段
     // ⇒ 实参是 undefined（真实链路里是 DocumentLayout 或 null）。
     expect(saveDocumentMock).toHaveBeenCalledWith(
@@ -753,7 +753,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await expect(session.saveCurrentDocument()).resolves.toBe(true);
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(true);
     expect(saveDocumentMock).toHaveBeenCalledWith('/tmp/demo.md', 'draft', null, true, undefined);
     expect(fileStoreState.setFile).not.toHaveBeenCalled();
     expect(fileStoreState.currentFile.path).toBe('/tmp/demo.md');
@@ -835,7 +835,7 @@ describe('useDocumentSession', () => {
       isSyncedWithStore: () => false,
     });
 
-    const saving = session.saveCurrentDocument();
+    const saving = session.saveCurrentDocument('auto');
     await vi.waitFor(() => expect(saveDocumentMock).toHaveBeenCalled());
     editorText = 'v1＋改名期间输入';
     fileStoreState.syncEditedContent(editorText);
@@ -872,7 +872,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await session.saveCurrentDocument();
+    await session.saveCurrentDocument('auto');
     expect(saveMock).toHaveBeenCalledTimes(1);
     const callArgs = saveMock.mock.calls[0][0] as {
       defaultPath?: string;
@@ -903,7 +903,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await session.saveCurrentDocument();
+    await session.saveCurrentDocument('auto');
     const callArgs = saveMock.mock.calls[0][0] as { defaultPath?: string };
     expect(callArgs.defaultPath).toMatch(/^untitled-\d+\.md$/);
   });
@@ -959,7 +959,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await session.saveCurrentDocument();
+    await session.saveCurrentDocument('auto');
     // 走 rename 路径：renameFile 被调，saveDocument 在新路径上被调，不弹保存对话框
     expect(renameFileMock).toHaveBeenCalledWith('/tmp/original.md', '新标题');
     expect(saveDocumentMock).toHaveBeenCalledWith('/tmp/新标题.md', 'draft', null, true, undefined);
@@ -988,7 +988,7 @@ describe('useDocumentSession', () => {
 
     const { useDocumentSession } = await import('../useDocumentSession');
     const session = useDocumentSession({ resetViewMode: vi.fn() });
-    const ok = await session.saveCurrentDocument();
+    const ok = await session.saveCurrentDocument('auto');
 
     expect(ok).toBe(true);
     // 一次调用直接改写，参数只有 (旧路径, 新路径) —— 不再有 dryRun 预览那一趟
@@ -1075,7 +1075,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await session.saveCurrentDocument();
+    await session.saveCurrentDocument('auto');
     expect(saveMock).not.toHaveBeenCalled();
     expect(saveDocumentMock).toHaveBeenCalledWith(
       '/tmp/original.md',
@@ -1108,7 +1108,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    const result = await session.saveCurrentDocument();
+    const result = await session.saveCurrentDocument('auto');
     expect(result).toBe(false);
     // store 同步到新路径：path/displayName/originalBaseName 均为新名
     expect(fileStoreState.renamePath).toHaveBeenCalledWith('/tmp/新标题.md');
@@ -1118,7 +1118,7 @@ describe('useDocumentSession', () => {
     expect(fileStoreState.currentFile.isDirty).toBe(true);
 
     // 下次保存走正常分支直写新路径（不再 rename），不再死锁
-    const retry = await session.saveCurrentDocument();
+    const retry = await session.saveCurrentDocument('auto');
     expect(retry).toBe(true);
     expect(renameFileMock).toHaveBeenCalledTimes(1);
     expect(saveDocumentMock).toHaveBeenNthCalledWith(
@@ -1155,7 +1155,7 @@ describe('useDocumentSession', () => {
       resetViewMode: vi.fn(),
     });
 
-    await session.saveCurrentDocument();
+    await session.saveCurrentDocument('auto');
     // rename 路径：displayName 直接传给 renameFile，不弹保存对话框
     expect(renameFileMock).toHaveBeenCalledWith('/tmp/original.md', 'a/b:c*d?e');
     expect(saveDocumentMock).toHaveBeenCalledWith(
@@ -1238,6 +1238,92 @@ describe('useDocumentSession 关窗脏闸口的免序列化快路径', () => {
 
     session.evaluateDirtyFromEditor();
     expect(getContent).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useDocumentSession 保存失败的提示口径（亲手点的一律弹框 / 自动保存后续降级）', () => {
+  beforeEach(() => {
+    // 独立分组：只重置本组用到的桩，不依赖别的分组的准备段
+    saveDocumentMock.mockReset();
+    confirmMock.mockReset();
+    messageMock.mockReset();
+    listenFileRenamedMock.mockResolvedValue(() => {});
+  });
+
+  /** 开一篇「已修改」的文档并让写盘恒定失败，供本组用例复用 */
+  async function sessionWithFailingSave() {
+    fileStoreState.currentFile = {
+      path: '/t/a.md',
+      content: '基线\n',
+      isDirty: true,
+      lastModifiedTime: 1000,
+      contentHash: 'baseline-hash',
+      displayName: 'a',
+      originalBaseName: 'a',
+    };
+    saveDocumentMock.mockRejectedValue(new Error('disk full'));
+    const { useDocumentSession } = await import('../useDocumentSession');
+    return useDocumentSession({ resetViewMode: vi.fn(), getContent: vi.fn(() => '编辑后\n') });
+  }
+
+  it('自动保存连续失败：首次弹框，之后只刷状态栏；成功一次后重新计数', async () => {
+    const session = await sessionWithFailingSave();
+
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(false);
+    expect(messageMock).toHaveBeenCalledTimes(1);
+
+    // 第二次起不再弹框轰炸，只在状态栏留一句
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(false);
+    expect(messageMock).toHaveBeenCalledTimes(1);
+    expect(session.autoSaveStatus.value?.message).toContain('保存失败');
+
+    // 成功一次就清零：磁盘再坏时重新享有「首次弹框」，不会从此只剩状态栏提示
+    saveDocumentMock.mockResolvedValueOnce({
+      path: '/t/a.md',
+      lastModifiedMs: 2000,
+      contentHash: 'saved-hash',
+    });
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(true);
+    fileStoreState.currentFile.isDirty = true;
+    await expect(session.saveCurrentDocument('auto')).resolves.toBe(false);
+    expect(messageMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('自动保存已降级后，用户亲手点的保存失败仍然弹框', async () => {
+    const session = await sessionWithFailingSave();
+    await session.saveCurrentDocument('auto');
+    await session.saveCurrentDocument('auto');
+    expect(messageMock).toHaveBeenCalledTimes(1);
+
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(false);
+    expect(messageMock).toHaveBeenCalledTimes(2);
+    expect(messageMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('保存失败'),
+      expect.objectContaining({ title: '错误', kind: 'error' }),
+    );
+  });
+
+  it('冲突后点「强制覆盖」再失败：仍按用户亲手点的保存弹框（重试不丢触发方式）', async () => {
+    const session = await sessionWithFailingSave();
+    // 先让自动保存失败过一次，计数进入「只刷状态栏」的区间
+    await session.saveCurrentDocument('auto');
+    expect(messageMock).toHaveBeenCalledTimes(1);
+
+    saveDocumentMock
+      .mockRejectedValueOnce({ code: 'document_conflict', message: 'conflict' })
+      .mockRejectedValueOnce(new Error('disk full'));
+    confirmMock.mockResolvedValueOnce(true);
+
+    await expect(session.saveCurrentDocument('manual')).resolves.toBe(false);
+    expect(saveDocumentMock).toHaveBeenNthCalledWith(
+      3,
+      '/t/a.md',
+      '编辑后\n',
+      'baseline-hash',
+      true,
+      undefined,
+    );
+    expect(messageMock).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1403,12 +1489,12 @@ describe('useDocumentSession 大文档档位闸门（阈值分层 + 自动降级
       getContent: vi.fn(() => '编辑后\n'),
     });
 
-    const first = await session.saveCurrentDocument(false, true);
+    const first = await session.saveCurrentDocument('manual');
     expect(first).toBe(false);
 
     // 锁必须已复位：第二次保存能再次真正发起
     saveDocumentMock.mockClear();
-    await session.saveCurrentDocument(false, true);
+    await session.saveCurrentDocument('manual');
     expect(saveDocumentMock).toHaveBeenCalled();
   });
 });

@@ -61,7 +61,7 @@ updates: [TROUBLESHOOTING.md, BUILD_GUIDE.md, src-tauri/src]
   ```
   断言注入是否生效（不必启应用）：`fetch('http://localhost:1420/src/services/tauri/dialog.ts')` 看返回码是否含钩子标记。
 - ⚠️ **副作用坑**：改动启动脚本会让 Vite 判定「vite config has changed」→ 尝试 `rm(cacheDir/deps)`（数百文件）→ **撞 safe-delete 守卫启动失败**。绕法：先把 `cacheDir/deps` **`mv` 走**（mv 不是删除、不触发守卫），再启动，Vite 会在原位重建。
-- 📌 **链路断言**：`handleOpenFile(path, true)` 开档 → `handleRename(新名)` 改 displayName → `documentSession.saveCurrentDocument()`（内部检测名字变化才走 rename 分支）→ 读页面侧 `__E2E_CONFIRM__` 拿弹框参数、读磁盘文件核落盘结果。**注意 `saveRenamedDocument`/`syncInboundWikilinks` 均未 expose**，只能走上层函数驱动。
+- 📌 **链路断言**：`handleOpenFile(path, true)` 开档 → `handleRename(新名)` 改 displayName → `documentSession.saveCurrentDocument('manual')`（内部检测名字变化才走 rename 分支）→ 读页面侧 `__E2E_CONFIRM__` 拿弹框参数、读磁盘文件核落盘结果。**注意 `saveRenamedDocument`/`syncInboundWikilinks` 均未 expose**，只能走上层函数驱动。
 
 ## 二、Markdown 解析调试（草稿脚本 `_diag.ts`，已退役）
 - 用途：单独验证 markdown-it 的 token 流（排查加粗/中文边界等解析问题）。

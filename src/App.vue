@@ -237,7 +237,8 @@ const windowSession = useAppWindowSession({
   // 拖入文档先交给编辑器判「正文内 + 同目录 .md → 在落点成链」；未命中回落上面的打开逻辑
   requestWikilinkDrop: (paths, position) =>
     editorRef.value?.handleDocumentDrop?.(paths, position) ?? false,
-  saveDocument: documentSession.saveCurrentDocument,
+  // 关窗时选「保存」是用户亲手点的：失败必须弹框，不能原样透传函数而漏掉触发方式
+  saveDocument: () => documentSession.saveCurrentDocument('manual'),
   isDirty: () => documentSession.evaluateDirtyFromEditor(),
   windowTitle,
   shellIntegration: () => settingsStore.settings.shellIntegration,
@@ -272,7 +273,7 @@ const { executeCommand } = useCommandDispatcher({
     await newEditorWindow();
   },
   handleOpen: documentSession.handleOpenDocument,
-  handleSave: () => documentSession.saveCurrentDocument(false, true),
+  handleSave: () => documentSession.saveCurrentDocument('manual'),
   handleSaveAs: documentSession.saveCurrentDocumentAs,
   openSettings: () => settingsStore.openModal(),
   toggleFocusMode: () => settingsStore.toggleFocusMode(),
@@ -497,7 +498,7 @@ onUnmounted(() => {
             class="statusbar-save-btn"
             :class="{ 'is-dirty': fileStore.currentFile.isDirty }"
             :title="saveButtonHint"
-            @click="documentSession.saveCurrentDocument(false, true)"
+            @click="documentSession.saveCurrentDocument('manual')"
           >
             <span class="statusbar-save-dot" />
             {{ fileStore.currentFile.isDirty ? '未保存' : '已保存' }}

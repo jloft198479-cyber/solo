@@ -38,6 +38,14 @@ export interface AutoSaveStatus {
   timestamp: number;
 }
 
+/**
+ * 保存由谁发起。必填、不给缺省值：漏传在类型检查阶段就报错，
+ * 不再出现「把函数原样传出去 / 重试时忘了带」而把 manual 弄丢的事故。
+ * - `manual`：用户亲手点的（Ctrl+S / 状态栏按钮 / 关窗选「保存」/ 冲突后点「强制覆盖」），失败一律弹框
+ * - `auto`：自动保存，首次失败弹框，之后降级为状态栏提示
+ */
+export type SaveTrigger = 'auto' | 'manual';
+
 interface DocumentSessionOptions {
   resetViewMode: () => void;
   /** 从编辑器实时获取最新内容（绕过 store 防抖延迟）。编辑器不可用时返回 null。 */
@@ -274,14 +282,17 @@ export function useDocumentSession(options: DocumentSessionOptions) {
     }
   }
 
-  /** 自动保存连续失败计数：首次弹 modal，后续降级为状态栏非阻塞提示。
-   * 手动保存成功后重置。避免磁盘满/权限拒绝时每 5s 弹一次 modal 轰炸用户。 */
+  /** 保存连续失败计数（手动、自动都计入）：自动保存首次弹 modal，后续降级为状态栏非阻塞提示。
+   * 任意一次保存成功后重置。避免磁盘满/权限拒绝时每 5s 弹一次 modal 轰炸用户。 */
   let autoSaveFailCount = 0;
   const AUTO_SAVE_MAX_MODAL = 1;
 
   let _savePromise: Promise<boolean> | null = null;
 
-  async function saveCurrentDocument(force = false, manual = false): Promise<boolean> {
+  async function saveCurrentDocument(
+    trigger: SaveTrigger,
+    { force = false }: { force?: boolean } = {},
+  ): Promise<boolean> {
     if (_savePromise) {
       await _savePromise;
     }
@@ -348,15 +359,16 @@ export function useDocumentSession(options: DocumentSessionOptions) {
               return false;
             }
             _savePromise = null;
-            return saveCurrentDocument(true);
+            // 重试必须带上原来的触发方式：用户点了「强制覆盖」再失败，照样要弹框
+            return saveCurrentDocument(trigger, { force: true });
           }
           // 文件已不在旧路径：不提供重建，直接走下方错误提示。
         }
 
         console.error('Failed to save document:', appError.message);
-        // 手动保存（Ctrl+S / 状态栏按钮）永远弹 modal；自动保存首次弹 modal，后续降级
+        // 用户亲手点的保存（见 SaveTrigger）永远弹 modal；自动保存首次弹 modal，后续降级
         autoSaveFailCount += 1;
-        if (manual || autoSaveFailCount <= AUTO_SAVE_MAX_MODAL) {
+        if (trigger === 'manual' || autoSaveFailCount <= AUTO_SAVE_MAX_MODAL) {
           await message(`保存失败: ${withErrorHint(appError.message)}`, {
             title: '错误',
             kind: 'error',
@@ -704,7 +716,7 @@ export function useDocumentSession(options: DocumentSessionOptions) {
         if (!autoSaveActive || generation !== autoSaveGeneration) return;
 
         if (fileStore.currentFile.isDirty && fileStore.currentFile.path) {
-          const saved = await saveCurrentDocument(false);
+          const saved = await saveCurrentDocument('auto');
           if (saved) {
             updateAutoSaveStatus('已自动保存');
           }
