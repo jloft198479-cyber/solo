@@ -306,6 +306,10 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 | `detect_proxy_for_update` | lib.rs | 检测系统代理（给自动更新用，见 `autoCheckForUpdate`） |
 | `record_document_session` | session.rs | 记一次「打开 / 阅读」：最近文件去重置顶 + 可选写阅读比例（见 §12.1） |
 | `read_document_session` | session.rs | 读会话记忆：命令面板「最近文件」分组 + 打开文档后恢复阅读位置 |
+| `write_recovery_draft` | draft.rs | 写一份未保存内容草稿快照（`app_local_data_dir/drafts/<id>/`，tmp+rename 原子写，仅 solo 数据目录，不碰原文件；见 docs/PROPOSAL-recovery-draft.md） |
+| `delete_recovery_draft` | draft.rs | 删一份草稿（用户明确保存成功/明确放弃时按会话实际写过的 id 调用；不存在视为成功） |
+| `list_recovery_drafts` | draft.rs | 列出可恢复草稿元数据（不读正文），顺手清理过期 7 天 / 损坏 / 超 20 份的最旧项 |
+| `read_recovery_draft` | draft.rs | 读取一份草稿的正文与元数据（点「恢复」时才读） |
 
 > **命令数量以 `lib.rs::generate_handler!` 为唯一真相源，此处不硬编码**（曾三处数字漂移，见 KNOWN-ISSUES §二 #3）。
 > 🤖 **本表与代码的同步有机器锁**：`src/__tests__/arch-drift.spec.ts` 断言上表集合 == `generate_handler!` 集合（双向：少一个/多一个都红），防止再次只同步代码不同步文档。

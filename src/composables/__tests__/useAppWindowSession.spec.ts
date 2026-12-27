@@ -285,4 +285,65 @@ describe('useAppWindowSession 启动文件投递', () => {
     expect(resumeAutoSave).not.toHaveBeenCalled();
     expect(mocks.destroyCurrentWindow).toHaveBeenCalledTimes(1);
   });
+
+  it('关窗点「取消」时先补写草稿再让窗口留下（防丢保险）', async () => {
+    const flushDraft = vi.fn().mockResolvedValue(undefined);
+    const clearDraft = vi.fn().mockResolvedValue(undefined);
+    const session = makeSession({ isDirty: () => true, flushDraft, clearDraft });
+    await session.setup();
+
+    const closing = capturedCloseHandler!();
+    await vi.waitFor(() => expect(document.querySelector('.unsaved-overlay')).not.toBeNull());
+    (document.querySelector('[data-action="cancel"]') as HTMLElement).click();
+    await closing;
+
+    expect(flushDraft).toHaveBeenCalledTimes(1);
+    expect(clearDraft).not.toHaveBeenCalled();
+    expect(mocks.destroyCurrentWindow).not.toHaveBeenCalled();
+  });
+
+  it('放弃修改关闭时在销毁窗口前清掉草稿', async () => {
+    const clearDraft = vi.fn().mockResolvedValue(undefined);
+    const session = makeSession({ isDirty: () => true, clearDraft });
+    await session.setup();
+
+    const closing = capturedCloseHandler!();
+    await vi.waitFor(() => expect(document.querySelector('.unsaved-overlay')).not.toBeNull());
+    (document.querySelector('[data-action="discard"]') as HTMLElement).click();
+    await closing;
+
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+    expect(clearDraft.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.destroyCurrentWindow.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('保存成功关闭时同样在销毁窗口前清掉草稿', async () => {
+    const clearDraft = vi.fn().mockResolvedValue(undefined);
+    const session = makeSession({
+      isDirty: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
+      saveDocument: vi.fn().mockResolvedValue(true),
+      clearDraft,
+    });
+    await session.setup();
+
+    const closing = capturedCloseHandler!();
+    await vi.waitFor(() => expect(document.querySelector('.unsaved-overlay')).not.toBeNull());
+    (document.querySelector('[data-action="save"]') as HTMLElement).click();
+    await closing;
+
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+    expect(mocks.destroyCurrentWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('草稿清理抛错不阻断关闭', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const clearDraft = vi.fn().mockRejectedValue(new Error('delete failed'));
+    const session = makeSession({ clearDraft });
+    await session.setup();
+
+    await capturedCloseHandler!();
+
+    expect(mocks.destroyCurrentWindow).toHaveBeenCalledTimes(1);
+  });
 });

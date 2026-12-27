@@ -425,7 +425,11 @@ pub fn run() {
             unregister_shell_new,
             detect_proxy_for_update,
             record_document_session,
-            read_document_session
+            read_document_session,
+            write_recovery_draft,
+            delete_recovery_draft,
+            list_recovery_drafts,
+            read_recovery_draft
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

@@ -41,6 +41,10 @@ interface AppWindowSessionOptions {
   flushSettings?: () => Promise<void> | void;
   /** 关闭前强制落盘防抖窗口内的阅读位置，避免丢最后 800ms 内的滚动位置 */
   flushReadingPosition?: () => void;
+  /** 用户在关窗确认里点「取消」时立即补写一次草稿（防丢保险） */
+  flushDraft?: () => Promise<void> | void;
+  /** 即将真正销毁窗口前清理本会话草稿（已保存 / 明确放弃都算处理完） */
+  clearDraft?: () => Promise<void> | void;
 }
 
 /** 当前打开的确认弹窗的清理函数，供外部（如组件 unmount 时）强制关闭 */
@@ -210,6 +214,12 @@ export function useAppWindowSession(options: AppWindowSessionOptions) {
     if (options.isDirty()) {
       const result = await confirmUnsavedChanges();
       if (result === 'cancel') {
+        // 用户决定继续编辑：把上次防抖窗口内的最新内容立即补写成草稿再留下
+        try {
+          await options.flushDraft?.();
+        } catch {
+          // 草稿补写失败不阻断取消流程
+        }
         options.resumeAutoSave?.();
         void abortCloseHandshake();
         return false;
@@ -237,6 +247,13 @@ export function useAppWindowSession(options: AppWindowSessionOptions) {
       void abortCloseHandshake();
       await message('关闭准备期间又有新的编辑，已保留窗口；请稍后再关闭。', { title: '尚未关闭' });
       return false;
+    }
+    // 真正销毁窗口前清理本会话草稿：走到这里说明未保存内容已被明确处理（保存成功 /
+    // 明确放弃 / 本来就没有），留着只会在下次启动冒假恢复条。清理失败不阻断关闭。
+    try {
+      await options.clearDraft?.();
+    } catch {
+      // 草稿清理失败不阻断关闭
     }
     // destroy 失败交给 handleCloseRequest 的 catch：abort 复位看门狗 + 返回 false。
     // 若保持 acked 状态，CloseGuard 会永久停在 Waiting，逃生舱失效、后续关闭全被吞。

@@ -6,6 +6,7 @@ import { useCommandDispatcher } from './composables/useCommandDispatcher';
 import { useAppDomEvents } from './composables/useAppDomEvents';
 import { useAppEditorState } from './composables/useAppEditorState';
 import { useDocumentSession } from './composables/useDocumentSession';
+import { useRecoveryDraft } from './composables/useRecoveryDraft';
 import { checkUpdateAvailability } from './services/tauri/update';
 import { useImagePreview } from './composables/useImagePreview';
 import { useMenuEvents } from './composables/useMenuEvents';
@@ -17,6 +18,7 @@ import ImageFullscreenOverlay from './components/Editor/ImageFullscreenOverlay.v
 import ImagePreviewView from './components/Editor/ImagePreviewView.vue';
 import SettingsModal from './components/Settings/SettingsModal.vue';
 import StatusbarQuickActions from './components/StatusbarQuickActions.vue';
+import RecoveryBar from './components/Layout/RecoveryBar.vue';
 import OutlinePanel from './components/Editor/OutlinePanel.vue';
 import CommandPalette from './components/CommandPalette.vue';
 import WindowResizeHandles from './components/Layout/WindowResizeHandles.vue';
@@ -73,6 +75,49 @@ const documentSession = useDocumentSession({
   getContent: () => editorRef.value?.getContent?.() ?? null,
   isSyncedWithStore: () => editorRef.value?.isSyncedWithStore?.() ?? false,
 });
+
+// 防丢保险：脏着时写影子草稿，保存成功 / 明确放弃 / 换文档时清理；启动后列出上次遗留的可恢复草稿
+const recoveryDraft = useRecoveryDraft({
+  isDirty: () => documentSession.evaluateDirtyFromEditor(),
+  getLiveContent: () => editorRef.value?.getContent?.() ?? fileStore.currentFile.content,
+  onRestored: () => {
+    // 与正常打开文档一致：若当前停在图片预览视图切回编辑器，并清掉旧文档的外部修改提示
+    resetToEditor();
+    documentSession.clearExternalWarning();
+  },
+});
+const {
+  draftTooLarge,
+  pendingDrafts,
+  flushDraft,
+  clearDraft,
+  loadPendingDrafts,
+  restorePendingDraft,
+  discardPendingDraft,
+} = recoveryDraft;
+
+/** 超大文档跳过草稿备份时的一次性状态栏提示 */
+const DRAFT_TOO_LARGE_NOTICE = '文档过大，未开启草稿备份';
+const DRAFT_NOTICE_DISPLAY_MS = 4000;
+const draftNotice = ref<string | null>(null);
+let draftNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+watch(draftTooLarge, (tooLarge) => {
+  if (!tooLarge) return;
+  draftNotice.value = DRAFT_TOO_LARGE_NOTICE;
+  if (draftNoticeTimer) clearTimeout(draftNoticeTimer);
+  draftNoticeTimer = setTimeout(() => {
+    draftNotice.value = null;
+    draftNoticeTimer = null;
+  }, DRAFT_NOTICE_DISPLAY_MS);
+});
+
+function handleRestoreDraft(id: string) {
+  void restorePendingDraft(id);
+}
+
+function handleDiscardDraft(id: string) {
+  void discardPendingDraft(id);
+}
 
 async function handleOpenFile(path: string, silent = false) {
   await documentSession.openDocumentWithPrompt(path, silent);
@@ -201,6 +246,9 @@ const windowSession = useAppWindowSession({
   flushSettings: () => settingsStore.flushPendingSettings(),
   // 关窗前把 800ms 防抖窗口内的最后滚动位置强制落盘
   flushReadingPosition: () => editorRef.value?.flushReadingPosition?.(),
+  // 取消关窗时补写草稿；真正关闭前清理已处理完的草稿
+  flushDraft,
+  clearDraft,
 });
 
 function switchToImageView() {
@@ -288,6 +336,8 @@ onMounted(async () => {
     // 阶段3：只加载主题和背景色，立即启动窗口会话（触发 startupReady 显示窗口）
     await settingsStore.initThemeOnly();
     await windowSession.setup();
+    // 窗口已可见后再查上次进程遗留的可恢复草稿（不挡首屏；空列表零 UI）
+    void loadPendingDrafts();
     // 阶段4：窗口已可见，后台加载完整配置、初始化主题列表、启动 watcher
     await Promise.all([settingsStore.init(), syncMenuShortcuts()]);
     autoCheckForUpdate();
@@ -332,6 +382,7 @@ onUnmounted(() => {
   windowSession.cleanup();
   stopWatchingMenuShortcuts();
   unlistenEditorFocus?.();
+  if (draftNoticeTimer) clearTimeout(draftNoticeTimer);
 });
 </script>
 
@@ -359,6 +410,13 @@ onUnmounted(() => {
       @toggle-focus-mode="settingsStore.toggleFocusMode()"
       @toggle-outline="toggleOutline"
       :outline-open="outlineOpen"
+    />
+
+    <RecoveryBar
+      v-if="pendingDrafts.length"
+      :drafts="pendingDrafts"
+      @restore="handleRestoreDraft"
+      @discard="handleDiscardDraft"
     />
 
     <main class="flex-1 relative overflow-hidden select-text flex">
@@ -409,7 +467,10 @@ onUnmounted(() => {
     >
       <div class="minimal-statusbar">
         <div class="statusbar-left">
-          <span v-if="focusModeNotice" class="statusbar-stat statusbar-stat--accent">{{
+          <span v-if="draftNotice" class="statusbar-stat statusbar-stat--warn">{{
+            draftNotice
+          }}</span>
+          <span v-else-if="focusModeNotice" class="statusbar-stat statusbar-stat--accent">{{
             focusModeNotice.message
           }}</span>
           <span v-else-if="stats.selectionLen" class="statusbar-stat statusbar-stat--accent"

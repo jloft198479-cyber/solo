@@ -124,6 +124,11 @@ export const useFileStore = defineStore('file', {
       this.currentFile.isDirty = true;
     },
 
+    /** 恢复草稿等场景：内容基线已在 setFile 设好，只需把这份文档标成未保存 */
+    markDirty() {
+      this.currentFile.isDirty = true;
+    },
+
     renamePath(newPath: string) {
       const baseName = newPath
         ? (newPath.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
