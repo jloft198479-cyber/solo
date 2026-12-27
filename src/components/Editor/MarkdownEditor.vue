@@ -992,13 +992,10 @@ defineExpose({
   getEditorView: () => editor.value?.view ?? null,
   hasFocus: () => editor.value?.isFocused ?? false,
   executeCommand: (commandId: string) => executeEditorCommand(editor.value, commandId),
-  undo: () => editor.value?.commands.undo(),
-  redo: () => editor.value?.commands.redo(),
   openSearch: (showReplace = false) => {
     searchShowReplace.value = showReplace;
     openSearch();
   },
-  closeSearch,
   /** 拖入文档时的互链接线（App 经 requestWikilinkDrop 调用）；未命中返回 false 回落「打开」 */
   handleDocumentDrop,
   /** 关窗链路（useAppWindowSession.handleCloseRequest）调用：强制落盘当前阅读位置 */

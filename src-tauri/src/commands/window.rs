@@ -53,10 +53,6 @@ pub fn attach_window_events(window: &WebviewWindow, app: &tauri::AppHandle) {
     let window_clone = window.clone();
     let handle = app.clone();
 
-    #[cfg(target_os = "windows")]
-    {
-    }
-
     window.on_window_event(move |event| {
         match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -82,12 +78,9 @@ pub fn attach_window_events(window: &WebviewWindow, app: &tauri::AppHandle) {
             }
 
             tauri::WindowEvent::Focused(focused) => {
-                let event_name = if *focused {
-                    "solo:editor-focus"
-                } else {
-                    "solo:editor-blur"
-                };
-                let _ = handle.emit_to(label.as_str(), event_name, ());
+                if *focused {
+                    let _ = handle.emit_to(label.as_str(), "solo:editor-focus", ());
+                }
 
                 // 跟踪焦点窗口，供菜单事件定向分发使用
                 if let Some(focused_state) = handle.try_state::<FocusedWindow>() {

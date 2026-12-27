@@ -13,7 +13,8 @@ const FILE_RENAMED = 'solo:file-renamed';
 
 export type UnlistenFn = () => void;
 export type AppEventHandler<T> = (payload: T) => void | Promise<void>;
-export type AppOpenSource = 'startup' | 'cli' | 'os-open' | 'single-instance' | 'new-window';
+/** 与 Rust `models.rs` 的 `AppOpenSource` 一一对应：启动命令行参数里的路径记作 `cli`，另开编辑器窗口时带过去的路径记作 `new-window` */
+export type AppOpenSource = 'cli' | 'new-window';
 
 export interface AppOpenPathsPayload {
   paths: string[];

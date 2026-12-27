@@ -8,7 +8,6 @@ import { useAppWindowSession } from '../useAppWindowSession';
 const mocks = vi.hoisted(() => ({
   startupReady: vi.fn(),
   newEditorWindow: vi.fn(),
-  registerShellNew: vi.fn(),
   message: vi.fn(),
   openDocument: vi.fn(),
   subscribeDragDrop: vi.fn(),
@@ -26,7 +25,6 @@ vi.mock('../../services/tauri/events', () => ({
 vi.mock('../../services/tauri/window', () => ({
   startupReady: mocks.startupReady,
   newEditorWindow: mocks.newEditorWindow,
-  registerShellNew: mocks.registerShellNew,
   // 这些函数在本组合式函数里都按「返回 Promise」使用（如 `.catch(...)`），
   // 桩必须也是 Promise，否则会抛 `undefined.catch`。
   destroyCurrentWindow: mocks.destroyCurrentWindow,
@@ -64,7 +62,6 @@ describe('useAppWindowSession 启动文件投递', () => {
     capturedCloseHandler = null;
     mocks.startupReady.mockReset().mockResolvedValue(null);
     mocks.newEditorWindow.mockReset().mockResolvedValue('editor-1');
-    mocks.registerShellNew.mockReset().mockResolvedValue(undefined);
     mocks.openDocument.mockReset().mockResolvedValue(undefined);
     mocks.message.mockReset();
     mocks.subscribeDragDrop.mockReset().mockResolvedValue(() => {});
@@ -83,7 +80,6 @@ describe('useAppWindowSession 启动文件投递', () => {
       saveDocument: vi.fn().mockResolvedValue(true),
       isDirty: () => false,
       windowTitle: ref('solo'),
-      shellIntegration: () => false,
       ...overrides,
     });
   }

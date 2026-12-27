@@ -322,7 +322,6 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 | `menu-event` | Rust→前端（`emit_to` **定向到当前焦点窗口**） | 菜单项 id 字符串 |
 | `window-close-requested` | Rust→前端（`emit_to` 定向到被关窗口） | `()`（关闭被拦截，交前端确认） |
 | `solo:editor-focus` | Rust→前端（`emit_to` 定向到当前窗口） | `()`（窗口获得焦点） |
-| `solo:editor-blur` | Rust→前端（`emit_to` 定向到当前窗口） | `()`（窗口失去焦点） |
 
 > **只能用 `emit_to(window.label(), ...)`**。Tauri 2 的 `Emitter::emit` 是全局广播，`window.emit(...)` 名字像定向、行为却是全广播；曾导致「关 B 窗口把 A 一起关掉」。`menu.rs` 先取 `FocusedWindow` 对应窗口，再 `emit_to` 定向发送；`commands/window.rs` 的焦点/关闭链同理。回归锁：`src/__tests__/event-dispatch-target-lock.spec.ts`。
 > 前端另有两条**跨窗口 JS 广播**（不经过 Rust）：`solo:wikilinks-synced`（别的窗口改名后改写了本窗正开的文件）与 `solo:file-renamed`（只换路径，不重载内容），见 §12 与 `useDocumentSession`。
@@ -340,7 +339,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 - **`FocusedWindow`**：当前焦点窗口 label（用于 `menu-event` 定向分发，见 §4.3）。
 - **`CloseGuard`**：关窗看门狗——前端确认链被大文档序列化占死（`close-requested` 无人应答）时，「第二次关闭请求」成为一条纯 Rust 的退路（见 docs/sensitive-areas.md §11.2）。
 
-`startup_ready()` 先查 `PendingWindowPaths`（新窗口专属），无则回退 `StartupOpenRequests`（主窗口启动请求）。请求来源三类：`Cli`/`OsOpen`/`NewWindow`。
+`startup_ready()` 先查 `PendingWindowPaths`（新窗口专属），无则回退 `StartupOpenRequests`（主窗口启动请求）。请求来源两类：`Cli`（启动命令行参数）/ `NewWindow`（另开编辑器窗口时带过去的路径）。
 所有过程写 `startup-open.log`（`reveal_startup_open_log` 命令可定位此文件）。窗口先 `visible(false)` 后由前端 `startup_ready` 触发 `show()` 避免黑闪。
 
 ---
@@ -401,7 +400,7 @@ app.mount('#app');
 - **窗口关闭降级链**：标题栏 X 先走原生关闭通道，失败回退前端关闭链，再失败才 `destroyCurrentWindow`（`App.vue` 的 `handleClose`）。
 - **外部修改重载**：状态栏告警被点击 → `openDocumentWithPrompt(path)`（内含脏态确认，不会静默丢编辑）。
 - **大文档降级提示文案**：状态栏按 `isHeavyDocument()` 显示约号与悬停说明（见 §12.2）。
-- **Shell 集成副作用**：watch `shellIntegration` → 调用 register/unregister（**注意另有第二个入口**，见 §12.4）。
+- **Shell 集成副作用**：watch `shellIntegration` → 调用 register/unregister（唯一入口；启动时完整配置加载完，开关由默认「关」变为「开」也会触发它）。
 
 视图模式 `activeViewMode`：`'editor'` | `'image'`，外加独立的 `isFullscreenPreview`。
 
@@ -724,9 +723,7 @@ underline
 
 ### 12.4 待收口的既有例外（记录在案，暂不改）
 
-| 例外 | 现状 | 为什么不现在动 |
-|---|---|---|
-| **Shell 集成注册双入口** | `App.vue` watcher（设置变更时）与 `useAppWindowSession.setup()`（启动时）都会调 `registerShellNew` | 靠 Rust 侧 `association_is_current` 幂等兜住，重复调用不发 `SHChangeNotify`（无 Explorer 闪烁），**当前无用户可感缺陷**；收口到一处属纯整洁化，需回归 Windows 注册表行为，找单独一轮做 |
+当前无在册例外。原「Shell 集成注册双入口」已于 2026-12-28 收口为 `App.vue` watcher 单入口：`useAppWindowSession.setup()` 里那条分支在启动时读到的开关恒为默认「关」（完整配置要等 `init()` 才加载），从未执行过，已删除。
 
 ---
 

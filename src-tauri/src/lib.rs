@@ -40,7 +40,7 @@ fn startup_ready(
     let label = window.label().to_string();
     if let Some(payload) = pending_paths.take(&label)? {
         append_startup_log(
-            Some(&window.app_handle()),
+            &window.app_handle(),
             format!("startup_ready: label={}, from pending_paths, payload={:?}", label, payload),
         );
         return Ok(Some(payload));
@@ -51,7 +51,7 @@ fn startup_ready(
     if window.label() == "main" {
         let payload = startup_requests.take()?;
         append_startup_log(
-            Some(&window.app_handle()),
+            &window.app_handle(),
             format!("startup_ready: label={}, payload={:?}", window.label(), payload),
         );
         Ok(payload)
@@ -162,7 +162,7 @@ fn create_editor_window(
     // 显式请求前台焦点，绕过 Windows 前台锁限制
     let _ = window.set_focus();
 
-    append_startup_log(Some(app), format!("created window: label={}", label));
+    append_startup_log(app, format!("created window: label={}", label));
     Ok(label)
 }
 
@@ -208,9 +208,9 @@ async fn detect_proxy_for_update() -> Result<String, String> {
 fn reveal_startup_open_log(app: tauri::AppHandle) -> Result<String, error::AppError> {
     use tauri_plugin_opener::OpenerExt;
 
-    append_startup_log(Some(&app), "reveal_startup_open_log");
+    append_startup_log(&app, "reveal_startup_open_log");
     flush_startup_log(&app);
-    let path = startup_log_path(Some(&app));
+    let path = startup_log_path(&app);
     let path = path.to_string_lossy().to_string();
     app.opener()
         .reveal_item_in_dir(path.clone())
@@ -225,14 +225,15 @@ fn supported_open_path(path: &Path) -> bool {
         .is_some_and(|extension| OPEN_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str()))
 }
 
-fn startup_log_path(app: Option<&tauri::AppHandle>) -> PathBuf {
-    app.and_then(|handle| handle.path().app_log_dir().ok())
-        .unwrap_or_else(std::env::temp_dir)
+fn startup_log_path(app: &tauri::AppHandle) -> PathBuf {
+    app.path()
+        .app_log_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
         .join("startup-open.log")
 }
 
 fn flush_startup_log(app: &tauri::AppHandle) {
-    let path = startup_log_path(Some(app));
+    let path = startup_log_path(app);
     let lines = STARTUP_LOG_BUF.lock().ok().and_then(|mut guard| guard.take());
     if let Some(lines) = lines {
         if lines.is_empty() {
@@ -252,7 +253,7 @@ fn flush_startup_log(app: &tauri::AppHandle) {
     }
 }
 
-fn append_startup_log(app: Option<&tauri::AppHandle>, message: impl AsRef<str>) {
+fn append_startup_log(app: &tauri::AppHandle, message: impl AsRef<str>) {
     let timestamp_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis())
@@ -276,7 +277,7 @@ fn append_startup_log(app: Option<&tauri::AppHandle>, message: impl AsRef<str>) 
     }
 }
 
-fn normalize_open_path(value: &str, cwd: Option<&str>) -> Option<String> {
+fn normalize_open_path(value: &str) -> Option<String> {
     if value.starts_with('-') {
         return None;
     }
@@ -286,23 +287,16 @@ fn normalize_open_path(value: &str, cwd: Option<&str>) -> Option<String> {
         return None;
     }
 
-    let path = if path.is_absolute() {
-        path
-    } else if let Some(cwd) = cwd {
-        PathBuf::from(cwd).join(path)
-    } else {
-        path
-    };
     path.to_str().map(|value| value.to_string())
 }
 
-fn open_paths_from_args<I, S>(args: I, cwd: Option<&str>) -> Vec<String>
+fn open_paths_from_args<I, S>(args: I) -> Vec<String>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
     args.into_iter()
-        .filter_map(|arg| normalize_open_path(arg.as_ref(), cwd))
+        .filter_map(|arg| normalize_open_path(arg.as_ref()))
         .collect()
 }
 
@@ -344,18 +338,13 @@ pub fn run() {
                 .iter()
                 .map(|arg| arg.to_string_lossy())
                 .collect::<Vec<_>>();
-            append_startup_log(
-                Some(&app.handle()),
-                format!("setup raw args={:?}", raw_args),
-            );
+            append_startup_log(&app.handle(), format!("setup raw args={:?}", raw_args));
 
-            let raw_paths = open_paths_from_args(
-                raw_args_os.iter().skip(1).filter_map(|arg| arg.to_str()),
-                None,
-            );
+            let raw_paths =
+                open_paths_from_args(raw_args_os.iter().skip(1).filter_map(|arg| arg.to_str()));
             if !raw_paths.is_empty() {
                 append_startup_log(
-                    Some(&app.handle()),
+                    &app.handle(),
                     format!("startup paths from raw args={:?}", raw_paths),
                 );
                 if let Some(state) = app.try_state::<StartupOpenRequests>() {
@@ -434,10 +423,7 @@ pub fn run() {
         .run(|_app_handle, _event| {
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = &_event {
-                append_startup_log(
-                    Some(_app_handle),
-                    format!("RunEvent::Opened urls={:?}", urls),
-                );
+                append_startup_log(_app_handle, format!("RunEvent::Opened urls={:?}", urls));
                 let paths = urls
                     .iter()
                     .filter_map(|url| url.to_file_path().ok())
@@ -446,7 +432,10 @@ pub fn run() {
 
                 for path in paths {
                     if let Err(e) = create_editor_window(_app_handle, Some(path)) {
-                        append_startup_log(Some(_app_handle), format!("RunEvent::Opened create_editor_window error: {e}"));
+                        append_startup_log(
+                            _app_handle,
+                            format!("RunEvent::Opened create_editor_window error: {e}"),
+                        );
                     }
                 }
             }

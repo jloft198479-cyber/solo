@@ -98,7 +98,6 @@ pub struct MarkdownFileList {
 #[serde(rename_all = "kebab-case")]
 pub enum AppOpenSource {
     Cli,
-    OsOpen,
     NewWindow,
 }
 
@@ -198,13 +197,15 @@ mod tests {
     #[test]
     fn app_open_source_serializes_as_kebab_case() {
         assert_eq!(serde_json::to_value(AppOpenSource::Cli).unwrap(), "cli");
-        assert_eq!(serde_json::to_value(AppOpenSource::OsOpen).unwrap(), "os-open");
-        assert_eq!(serde_json::to_value(AppOpenSource::NewWindow).unwrap(), "new-window");
+        assert_eq!(
+            serde_json::to_value(AppOpenSource::NewWindow).unwrap(),
+            "new-window"
+        );
     }
 
     #[test]
     fn app_open_source_roundtrips() {
-        for source in &[AppOpenSource::Cli, AppOpenSource::OsOpen, AppOpenSource::NewWindow] {
+        for source in &[AppOpenSource::Cli, AppOpenSource::NewWindow] {
             let json = serde_json::to_value(source).unwrap();
             let back: AppOpenSource = serde_json::from_value(json).unwrap();
             assert_eq!(&back, source);
@@ -215,11 +216,11 @@ mod tests {
     fn app_open_paths_payload_is_camel_cased() {
         let v = serde_json::to_value(AppOpenPathsPayload {
             paths: vec!["a.md".into(), "b.md".into()],
-            source: AppOpenSource::OsOpen,
+            source: AppOpenSource::NewWindow,
         })
         .unwrap();
         assert_eq!(v["paths"][0], "a.md");
         assert_eq!(v["paths"][1], "b.md");
-        assert_eq!(v["source"], "os-open");
+        assert_eq!(v["source"], "new-window");
     }
 }

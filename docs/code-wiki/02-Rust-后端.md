@@ -149,7 +149,7 @@ pub enum AppError {
 | `ImageAssetAuthorizationResult` | `path` | camelCase |
 | `DocumentRenameResult` | `path` | camelCase |
 | `MarkdownFileList` | `files` / `truncated` | `truncated` 是正确性字段，不是提示 |
-| `AppOpenPathsPayload` | `paths` / `source` | `source` 为 kebab-case：`cli` / `os-open` / `new-window` |
+| `AppOpenPathsPayload` | `paths` / `source` | `source` 为 kebab-case：`cli`（启动命令行参数）/ `new-window`（另开编辑器窗口时带过去） |
 
 ---
 
@@ -162,7 +162,6 @@ pub enum AppError {
 | `menu-event` | Rust → 当前窗口 | 菜单项 id | `menu.rs` |
 | `window-close-requested` | Rust → 被关窗口 | `()` | `commands/window.rs` |
 | `solo:editor-focus` | Rust → 当前窗口 | `()` | `commands/window.rs`（窗口获得焦点） |
-| `solo:editor-blur` | Rust → 当前窗口 | `()` | `commands/window.rs`（窗口失去焦点） |
 
 **只能用 `emit_to(window.label(), ...)`**。Tauri 2 的 `Emitter::emit` 是全局广播，`window.emit(...)` 名字像定向、行为却是广播；历史上曾导致「关 B 窗口把 A 也关掉」。回归锁：`src/__tests__/event-dispatch-target-lock.spec.ts`。
 

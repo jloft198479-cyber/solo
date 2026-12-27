@@ -241,7 +241,6 @@ const windowSession = useAppWindowSession({
   saveDocument: () => documentSession.saveCurrentDocument('manual'),
   isDirty: () => documentSession.evaluateDirtyFromEditor(),
   windowTitle,
-  shellIntegration: () => settingsStore.settings.shellIntegration,
   stopAutoSave: documentSession.stopAutoSave,
   resumeAutoSave: documentSession.resumeAutoSave,
   flushSettings: () => settingsStore.flushPendingSettings(),
@@ -388,10 +387,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    class="app-root h-screen flex flex-col overflow-hidden select-none"
-    :class="{ 'focus-mode': settingsStore.isFocusMode }"
-  >
+  <div class="app-root h-screen flex flex-col overflow-hidden select-none">
     <!-- Windows 边缘缩放由 Rust 原生覆盖层接管（src-tauri/src/native_resize.rs），
          前端 IPC 手柄仅保留给 macOS / 其他平台 -->
     <WindowResizeHandles v-if="!isWindows" />

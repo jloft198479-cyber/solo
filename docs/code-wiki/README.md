@@ -122,7 +122,7 @@ bunx vue-tsc --noEmit # 类型检查（构建/打包交给 CI，不在本地跑�
 | 位置 | 旧描述 | 实际 |
 |---|---|---|
 | §2 / §3 / §6.3 / 附录 | composables 12 个 | 目录下实际 13 个，新增 `useFontStatus.ts` |
-| §4.3 | 「2 个事件」+ `menu-event` 用 `app.emit` 广播 | Rust 定向事件含 `menu-event` / `window-close-requested` / `solo:editor-focus` / `solo:editor-blur`，全部 `emit_to`；另有两条前端跨窗口广播 `solo:wikilinks-synced` / `solo:file-renamed` |
+| §4.3 | 「2 个事件」+ `menu-event` 用 `app.emit` 广播 | Rust 定向事件含 `menu-event` / `window-close-requested` / `solo:editor-focus`，全部 `emit_to`；另有两条前端跨窗口广播 `solo:wikilinks-synced` / `solo:file-renamed` |
 | §7.1 | `file` store 只有 `reloadToken`，编辑器 watch `[path, reloadToken]` | 实际还有 `pathFollowToken`，编辑器 watch `[path, reloadToken, pathFollowToken]` |
 
 这四处都是「读了会写错代码」的漂移，不只是措辞问题。

@@ -10,7 +10,6 @@ import {
   destroyCurrentWindow,
   isCurrentWindowFullscreen,
   newEditorWindow,
-  registerShellNew,
   reportWindowClose,
   requestAppQuit,
   setCurrentWindowFullscreen,
@@ -31,8 +30,6 @@ interface AppWindowSessionOptions {
   saveDocument: () => Promise<boolean>;
   isDirty: () => boolean;
   windowTitle: Ref<string>;
-  /** 是否启用 Windows Shell 集成（注册表文件关联） */
-  shellIntegration: () => boolean;
   /** 关闭前停掉自动保存，避免 isSaving 锁阻塞 */
   stopAutoSave?: () => void;
   /** 关闭链中止、窗口继续存活时恢复自动保存 */
@@ -315,11 +312,6 @@ export function useAppWindowSession(options: AppWindowSessionOptions) {
 
     await handleOpenPayload(await startupReady());
     await setupDragDrop();
-
-    // 仅在用户启用 Shell 集成时注册 Windows 右键"新建 Markdown 文档"
-    if (options.shellIntegration()) {
-      await registerShellNew().catch((e) => console.warn('[ShellNew] registration failed:', e));
-    }
   }
 
   function cleanup() {
