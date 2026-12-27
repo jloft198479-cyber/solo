@@ -99,6 +99,7 @@ updates: [AGENTS.md, docs/KNOWN-ISSUES.md, docs/HANDOVER.md]
 | [`PROPOSAL-ai-interface.md`](./PROPOSAL-ai-interface.md) | proposal | maintainer | proposal | **AI 接口评估**：讨论后结论 = 走**桥**（快捷键把「文件名+选中段+全文+预设问句」打包进剪贴板，投喂外部 AI；solo 不认识任何 AI，换服务商零改动），**不做侧边栏聊天窗**（按产品精神三问尺子判死）；§二~§十 保留「内部调云 API」的通用技术评估备用；样品 `design-samples/solo-ai-bridge.html`；**未执行** |
 | ✅ [`PROPOSAL-cell-fidelity.md`](./PROPOSAL-cell-fidelity.md) | proposal | maintainer | active | **表格单元格的保真缺口**（台账 §二 #61 + #60 + #63）：**⚠️ 部分落地**（2026-10-11）。**#61** = `serializer.atBlockStart()` 把**格首**判成「块内容起点」⇒ 格首 `-`/`+`/`>`/`#`/`1.` 被加平白反斜杠——**已修，但只覆盖第一行**（`serializer.ts` 的 `escapeInline` 里两条按 `\n` 的规则不受守卫管辖 ⇒ 多行代码块仍 R1≠R2，见 §10）；**#60** = 格内块级结构存不住 ⇒ **已拍平成行内文本，但只做到格的直接子块这一层**（容器内部的兄弟块仍黏连、`checked`/`start` 等 attrs 输入消失，见 §10）；**#63** = 格内换行用的 `<br>` **只写不读**（`html:false` ⇒ 重开是字面标签）——**产品级，待拍板** |
 | [`PROPOSAL-file-fidelity.md`](./PROPOSAL-file-fidelity.md) | proposal | maintainer | draft | **文件保真三阶段方案**（2026-11-22 双路调研收口）：W1 修「保存丢 BOM / 归一换行」（已落地）、W2 用测试向量自动生成 FEATURE-MATRIX、W3 把保真承诺写成可核清单；C 档（换内核/逐字节/砍语法）明确不做；三阶段已全部落地，决策台账见 §6 |
+| [`PROPOSAL-recovery-draft.md`](./PROPOSAL-recovery-draft.md) | proposal | maintainer | proposal | **防丢保险：未保存内容草稿快照与崩溃恢复**（2026-12-28）：只往 solo 自己的数据目录写影子草稿，明确保存/放弃才删，强杀/断电后下次启动顶部提示条一键恢复；不碰原文件、不改自动保存默认值、不加设置开关；方案对比/架构/改动清单/验收口径/4 个待拍板项；**rev1 按独立审核修完 3 处必修**（草稿唯一编号防撞车 / 按实际写过的编号删防改名孤儿 / 原文件缺失降级另存为）+ 2 处事实校正，见 §9；**阶段 1–4 已完成**（Rust 存储 4 命令 / 前端脏写清理 / 启动顶部恢复条 / 真机验收 10 项通过；真机另修多窗口实例标识问题，见 §10） |
 | [`PROPOSAL-perf-smoothness-execution.md`](./PROPOSAL-perf-smoothness-execution.md) | proposal | maintainer | active | 性能与流畅度**合并执行稿 v1.1**（两份独立审查 + 交叉核实）：14 个任务按依赖排序，每个带文件锚点/行为契约/门禁/用户验收，未采纳项注明原因；照此可开工 |
 | [`PROPOSAL-list-outline-experience.md`](./archive/PROPOSAL-list-outline-experience.md) | proposal | maintainer       | archive | 列表区幕布式大纲体验（只改列表、非列表区零改动；不改格式不引依赖）：**阶段 1-2 已实现**（折叠 / 悬停箭头 / 嵌套引导线，待真机验收），**阶段 3-4 决定不做**；§九 为落地记录 |
 | [`PROPOSAL-list-row-drag.md`](./PROPOSAL-list-row-drag.md) | proposal | maintainer       | proposal | 列表行**拖拽换位（仅同层）**：鼠标抓把手上下拖整行换位、一次撤销可还原、格式零改动；含难易评估与四决策（建议独立把手）、分阶段验收；**跨层/圆点即把手暂不做**；未执行 |
@@ -139,8 +140,13 @@ updates: [AGENTS.md, docs/KNOWN-ISSUES.md, docs/HANDOVER.md]
 | ⭐ [`REVIEW-2026-10-10-数据安全线复审-二次核实.md`](./archive/REVIEW-2026-10-10-数据安全线复审-二次核实.md) | report | maintainer | archive | 对「文档保存数据安全线」的**只读审核合并底稿**：首审 9 条 + 第三方逐条推翻 + 本方再核（认错 4 处 / 补正 3 处）+ 终核净结果；**P2-④ 死代码证伪**、P1-② 双方均未复现、台账 §二 #20 过期已更正；未改任何代码 |
 | ⭐ [`REVIEW-2026-10-11-单元格保真收口复查.md`](./archive/REVIEW-2026-10-11-单元格保真收口复查.md) | report | maintainer | archive | 对 `536fd07`（#61 + #60 B1 落地件）的**独立复查**（被审文档与代码一字未动）：**方向全部证实**（块语法确实一个不进单元格、格首确实不再加反斜杠），**但三条口径证伪**——① 拍平只到**格的直接子块**这一层（容器内部兄弟块仍黏连 `买奶写码`）；② `checked` / `start` 这类 **attrs 里的用户输入整体消失**；③ 格内换行用的 `<br>` **solo 读不回来**（`html:false`）⇒ 多块格子的默认落盘形态重开是字面标签。另证伪「`\n` 不对称是合成形态不可达」：**多行 `codeBlock` 就是含 `\n` 的文本节点且可达**（`toggleCodeBlock` 实测 `true`）⇒ R1≠R2。**我方已独立复跑证实全部三条**（含既有锁 `roundtrip.spec.ts`「table cell hard break as br」断言字面 `<br>`、我方 Phase N 那条多行锁按构造恒真）。含 §6 三小刀 + 换尺子建议与 §7 五条挑战回话 |
 | ⭐ [`AUDIT-2026-11-25-Markdown保真度全链路.md`](./archive/AUDIT-2026-11-25-Markdown保真度全链路.md) | archive | maintainer | archive | **2026-11-25 全链路只读审核**：进站/解析/编辑/保存/落盘/重开/出站；P1 生命周期与跨窗口覆盖、P2 解析与图片元数据、测试盲区及 #60/#63 台账漂移；**一次性快照，未修码/未跑测试，待办尚未回填 KNOWN-ISSUES** |
+| [`REVIEW-2026-11-22-OpenMarkdown-对比调研.md`](./archive/REVIEW-2026-11-22-OpenMarkdown-对比调研.md) | review | maintainer | archive | **OpenMarkdown 竞品调研**（CodeMirror6 文本模型 vs solo 树模型）：「字符串即文档」逐字节保真与「翻译回 Markdown」是两条路线；可学测试生成文档与保真清单方法论，不换内核 |
+| [`RESEARCH-2026-11-23-genius-核查.md`](./archive/RESEARCH-2026-11-23-genius-核查.md) | research | maintainer | archive | **Genius（Rust+GPUI 闭源编辑器）技术核查**：拆解九成属实、三处公开件被误判为私有护城河；**换 GPUI 一票否决**；真正值得做的是中英自动纠错显式命令 |
 | [`REVIEW-2026-11-30-vmark调研.md`](./archive/REVIEW-2026-11-30-vmark调研.md) | review | agent | archive | **vmark 竞品调研**（不 clone、只读 GitHub 源码）：xiaolai/vmark（李笑来，README 自称全程 AI 写、人监督）有哪些做法值得 solo 借鉴，逐项标收益与代价；**未改码、结论待拍板** |
 | [`REVIEW-2026-12-04-quiet-md调研.md`](./archive/REVIEW-2026-12-04-quiet-md调研.md) | review | maintainer | archive | **quiet-md 竞品调研**（不 clone、只读 GitHub 文档与安装器脚本）：Rust + GPUI 原生渲染 · DocxXML 为原生格式（Markdown 只是进出口）· 虚拟化列表 · 重活离主线程 · 新旧 build 交替实测；**结论：不换技术选型**（换栈 ≈ 重写 + 放弃字节保真 + 丢 IME 战果）；A 档 6 项不碰编辑器内核的建议（测量车道 / 自动保存默认开 + 崩溃恢复 / 图片内存先量后做 / 大文件中间态 / 编辑器状态 fuzz / 键盘可达性核查）；**未改码、未登记台账，待拍板** |
+| [`REVIEW-2026-12-19-blue-editor调研.md`](./archive/REVIEW-2026-12-19-blue-editor调研.md) | review | maintainer | archive | **blue-editor 竞品调研**（同栈 Tauri2 + TipTap3）：同门不同活法，它做发布工作台与卖相、solo 做文件安全底线；A/B/C 档候选池（手机预览 / 金句卡 / F1 速查 / 崩溃恢复等），待拍板 |
+| [`REVIEW-2026-12-27-markverse调研.md`](./archive/REVIEW-2026-12-27-markverse调研.md) | review | maintainer | archive | **MarkVerse 竞品调研**（Rust + GPUI，块级源码拼接保真 + Diff 逐处审阅式 AI）：无必抄功能；结论按 2026-12-27「等待根本突破点」口径校准；**全部调研汇总见下方「竞品与调研谱系」专节** |
+| [`冷启动主题闪变排查-2026-12-27.md`](./archive/冷启动主题闪变排查-2026-12-27.md) | report | maintainer | archive | **冷启动首帧书卷、随后才变石墨的只读排查**：每进程临时 WebView2 目录让 localStorage 冷启动恒为空，首帧预绘失效、落到书卷兜底色；异步读到设置后再注入石墨色，但常驻过渡动画让这次切换肉眼可见（约 200ms）；主题链路不拖慢启动；**修复方向待拍板、未改码** |
 | ⭐ [`REVIEW-2026-10-11-编辑器交互内核线审核.md`](./archive/REVIEW-2026-10-11-编辑器交互内核线审核.md) | review | maintainer | archive | **编辑器交互内核线只读审核**（组字态中枢 / 列表操作 / Suggestion 门控 / NodeView 生命周期）：6 问题 + 12 项实测无反例；happy-dom 探针 + **真实 Chromium(CDP) 实锤**；**已过 Qoder 复审并按 §5 订正 11 处**。**落地**：**F1/F2/F4/F5 已修**（各有反向校准 + 真机读数，§5.1/§5.2），**F3 交 qoder**、**F6 不做** |
 | ✅ [`PROPOSAL-list-shifttab.md`](./archive/PROPOSAL-list-shifttab.md) | proposal | maintainer | archive | 列表内 **Shift+Tab 语义收编**：**已按方案 B 落地并真机复核**（顶层项内一律 no-op、门槛只看在不在项内；反向校准 5 条转红；嵌套项仍收一级）。**A 案（接到托孤落点）已实测证伪**（产物与现状 offset>0 四格逐字相同）；有选区两格（D2）拍板「暂不行动」，用现状登记锁住 |
 | ⭐ [`REVIEW-2026-10-11-编辑器交互内核线-二批落地复查.md`](./archive/REVIEW-2026-10-11-编辑器交互内核线-二批落地复查.md) | report | maintainer | archive | 对上面那份审核 **§5.1/§5.2 两批落地**的复查（被审文档一字未动）：F1/F2/F4/F5 **四条修复全部证实**、**四处反向校准逐条实跑复现**（5 红 / 1 红 / 1 红 / 1 红）；新查出 **§二 #60**（单元格里**能落进 9 种块、其中 8 种 R1≠R2**——独立复跑订正：`callout` **原稿表内已有**、错的是同段散文写「7 个块型」，非漏列；`heading` 已修）、**§二 #61**（更深一层根因：`atBlockStart()` 把格首当块首 ⇒ **第三方手写表格「保存即被改写」**，与斜杠菜单无关；含**全仓保真体检实跑读数**与「打开不会改、保存才改」的前提核实）与 **§二 #62**（嵌套加粗掉格式，扁平 mark 模型的结构性限制，**登记不修**）与 F4 一处残留误报（附一行补丁）；订正交接里「F3 在 happy-dom 测不到」（实为可调 PM 的 `handleTextInput` prop）与「`[ ] ` 规则在 TaskList」（实在 **TaskItem**）。**含 F3 落地记录**：新增 `list-input-guard.ts`、11 条锁、反向校准 6 红、全量 1789 绿 |
@@ -195,6 +201,53 @@ updates: [AGENTS.md, docs/KNOWN-ISSUES.md, docs/HANDOVER.md]
 | 安全 / 漏洞报告              | `docs/SECURITY.md`                                                                                                |
 | 历史版本都改了什么           | `docs/CHANGELOG.md`                                                                                               |
 | 三层原则（为什么做/怎么做人/怎么写码） | `docs/solo产品精神.md`（产品定位·取舍准绳）→ `docs/project_rules：工作原则和纪律.md`（工作原则+执行纪律）→ `docs/architecture：产品开发总原则.md`（技术决策·决策阶梯）。**三份分工不同，不要合并** |
+| 竞品调研全谱 / 性能手感结论 / 要不要换 GPUI | [INDEX §竞品与调研谱系](#竞品与调研谱系汇总入口) → [性能收手决策](./archive/DECISION-2026-11-18-性能优化收手与结论.md) |
+
+## 竞品与调研谱系（汇总入口）
+
+> 2026-12-27 应用户要求把散在 archive 的调研串成一处，防止同一对象/同一结论被反复调研。**新增竞品或性能调研时，在本表追加一行并链接原文，不要另立汇总文件。**
+
+### 统一口径（2026-12-27 用户定调，覆盖「收手=不优化」的误读）
+
+历史多轮排查**确实发现了真实问题，不是「没问题」**；按住不动的是「可做可不做、收益只是好一点点」的残余项。**这不是不测试、不改代码、不优化，而是还没找到能让体验跨台阶的突破点。** 一旦出现能从根本上或关键作用上提升**丝滑度、响应速度、保真度、内存占用**的路径，立即重新立项，不可能不做。「收手决策」收手的是无体感收益的复杂度税，不是关闭优化方向。
+
+### A. 竞品 / 外部项目调研（按时间）
+
+| 日期 | 对象与报告 | 底子 | 一句话结论 |
+| --- | --- | --- | --- |
+| 2026-11-22 | [OpenMarkdown 对比调研](./archive/REVIEW-2026-11-22-OpenMarkdown-对比调研.md) | CodeMirror 6 / Web | 「字符串即文档」逐字节保真与 solo「树模型→序列化」是两条路线；可学「测试生成文档、保真承诺写成可核清单」的方法论，不换内核 |
+| 2026-11-23 | [Genius 技术核查](./archive/RESEARCH-2026-11-23-genius-核查.md) | Rust + GPUI（闭源商业） | 拆解九成属实、三处「私有护城河」实为公开件；**换 GPUI 一票否决**（等于换掉 TipTap 内核与整个 Web 生态）；唯一明确值得做的是中英自动纠错显式命令 |
+| 2026-11-30 | [vmark 调研](./archive/REVIEW-2026-11-30-vmark调研.md) | Tauri 2 + React + TipTap | 学三件：中文排版整理（先划保护区再改、改完自检）、撤销完整性护栏、复杂度回归测试；MCP 全家桶与数十条 lint 闸门不跟 |
+| 2026-12-04 | [quiet-md 调研](./archive/REVIEW-2026-12-04-quiet-md调研.md) | Rust + GPUI | 正式裁决**不换栈**：约 9 万行重写、原生格式是 DocxXML 而 Markdown 只是进出口、过不了三问尺子、IME 与发版战果作废；留唯一中间态「重活移 Rust、界面留 Vue」待测量验证；A 档含测量车道、崩溃恢复、图片内存先量后做 |
+| 2026-12-19 | [blue-editor 调研](./archive/REVIEW-2026-12-19-blue-editor调研.md) | Tauri 2 + Vue + TipTap（同栈） | 同门不同活法：它把力气花在「写完怎么发出去」与卖相，solo 花在「文件会不会被改坏」；候选：发布前手机预览、金句卡片 PNG、F1 快捷键速查、崩溃恢复；不追文件树、源码分屏、打字机 |
+| 2026-12-27 | [MarkVerse 调研](./archive/REVIEW-2026-12-27-markverse调研.md) | Rust + GPUI | 第三个 GPUI 样本：块级源码拼接（未改块字节不变）与 Diff 逐处审阅式 AI；功能无必抄项；实测手感「反馈快但不丝滑」对 solo「稍滞但细腻」是两种底子的等价交换；结论已按本谱系口径校准 |
+
+> 更早的 **ColaMD 对比文档已删除**（见本文「已退役 / 忽略」区，结论沉淀在 git 历史）；2026-08 的 catpaw 文档是性能优化复盘，不是竞品，归下表 B 线。
+
+### B. 性能与手感排查线（按时间，结论已沉淀，勿重复排查）
+
+| 时间 | 文档 | 沉淀结论 |
+| --- | --- | --- |
+| 2026-08-21 | [catpaw 丝滑体验优化复盘](./archive/catpaw-2026-08-21/丝滑体验优化复盘.md)（整批 13 份在同目录） | 早期 P0–P3 丝滑优化全流程复盘 |
+| 2026-08-30 | [大文档性能根因与方案](./archive/large-document-performance.md) | 4–10MB 卡死根因是打开 / 每键 / 关闭三处 O(n) 全量计算；P0/P1 已实施（关闭免序列化、焦点装饰只留 2 条、代码块空闲分批高亮、大文档阈值分层），虚拟滚动判死，超大档简化为只读确认 |
+| 2026-09-15 | [体验与代码评估](./archive/REVIEW-2026-09-15-体验与代码评估.md) | 头号发现序列化 O(n²) 已修为 O(n)；存档实测 8k 字约 7.5ms、85k 字约 28.6ms |
+| 2026-09-18 | [性能与主题再优化建议](./archive/PERF-AND-THEME-SUGGESTIONS-2026-09-18.md) | 大头已吃完，剩余按 A 低风险 / B 中风险 / C 不建议三级留档 |
+| 2026-10-25 | [性能内存响应审计](./archive/AUDIT-性能内存响应-2026-10-25.md)（另有同名「核实」版） | 一轮系统审计与独立核实 |
+| 2026-11-18 | [Qoder 性能与流畅度审查](./archive/REVIEW-2026-11-18-性能与流畅度审查.md) · [Trae 速度与丝滑体感审查](./archive/REVIEW-2026-11-18-速度与丝滑体感审查.md) · [独立核实](./archive/REVIEW-2026-11-18-Trae体感审查-独立核实.md) · [对照裁决](./archive/REVIEW-2026-11-18-两份性能审查对照与裁决.md) | 双审查收敛：平台四层代价（透明窗 alpha 合成 / 中文 IME 旧路径 / 全篇 DOM 无虚拟化 / 停顿窗主线程派生计算）+ 可修每键热路径（IME 上屏后全扫标题、代码块每键整块重染等）；交叉核实纠正了定级与因果 |
+| 2026-11-18 | ⭐ [性能优化收手决策](./archive/DECISION-2026-11-18-性能优化收手与结论.md) | 14 项残余方案整体不执行、当日代码改动全部回滚；三条实测事实（Vue 分包不省字节、透明窗不是性能开关、焦点模式关闭时零成本）；**重启三条件见下方 C 节** |
+| 2026-11-18 | [合并执行方案 v1.1（已标收手）](./PROPOSAL-perf-smoothness-execution.md) | 14 任务施工图留档，**任何人不要照此开工**，除非 C 节条件触发并重新立项 |
+| 2026-11-25 | 收手决策文档 §八 补记 | 启动分段实测：双击到出窗约 0.7 秒，其中 WebView2 初始化约 320ms 属平台层；脚本下载执行仅约 85ms，编辑器延迟加载已是现状；输入滞后的平台天花板结论不变 |
+| 2026-12-27 | [冷启动主题闪变排查](./archive/冷启动主题闪变排查-2026-12-27.md) | 首帧书卷再变石墨 = 每进程临时 WebView2 目录致 localStorage 冷启动为空（预绘失效）+ 常驻过渡动画放大；主题步骤仅个位数毫秒，不拖慢启动；「WebView2 初始化 320ms 属平台层」含每次新建 profile 的代价，待 A/B 修正；**修复待拍板** |
+
+### C. 「突破点」观察哨：出现任一信号即重新立项
+
+1. 拿到**可复现的卡顿录像或 DevTools/CDP 采样**，能定位到具体热路径（「整体感觉慢」不算）。
+2. 用户日常文档进入 **5 万字以上**，且能说清「在哪个操作、做什么时、多久一次」卡顿。
+3. **渲染层变化**：WebView2 大版本的性能 / 中文输入法改进、窗口合成策略变更、编辑器内核大版本架构变化。
+4. 出现**低成本的根本路径并被实测证实**，例如：可直接复用的成熟 Rust Markdown 编辑内核（不必自研约 9 万行）；「解析 / 序列化 / 搜索 / 图片解码移 Rust、界面留 Vue」的混合架构拿到量级收益；块级源码保真能在 TipTap 内以低风险方案实现。
+5. 真实用户对**原生级跟手、Git 级干净 diff、内存占用**的呼声成为主流优先级。
+
+**测量工具已在位**：[`scripts/perf/measure.mjs`](../scripts/perf/measure.mjs) 等脚本通过 CDP 连已安装的 release 版采集「按键→上屏 p50/p95、滚动帧间隔、启动分段」，**不需要本地构建**；纪律：两次启动间隔至少 25 秒（上一实例内核没退干净会量出假数据），语料只写 `outputs/perf/`，不碰真实文档。
 
 ## 术语表（项目黑话）
 
