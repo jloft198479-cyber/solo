@@ -3,7 +3,11 @@ import { applyTheme, getPresetTheme, importTheme } from '../manager';
 
 const mocks = vi.hoisted(() => ({
   toggleMock: vi.fn(),
+  addClassMock: vi.fn(),
+  removeClassMock: vi.fn(),
   setPropertyMock: vi.fn(),
+  querySelectorMock: vi.fn((): unknown => null),
+  localStorageSetItemMock: vi.fn(),
   setCurrentWindowThemeMock: vi.fn(),
   setCurrentWindowBackgroundColorMock: vi.fn(),
 }));
@@ -15,15 +19,20 @@ vi.mock('../../services/tauri/window', () => ({
 
 beforeEach(() => {
   mocks.toggleMock.mockReset();
+  mocks.addClassMock.mockReset();
+  mocks.removeClassMock.mockReset();
   mocks.setPropertyMock.mockReset();
+  mocks.querySelectorMock.mockReset();
+  mocks.querySelectorMock.mockReturnValue(null);
+  mocks.localStorageSetItemMock.mockReset();
   mocks.setCurrentWindowThemeMock.mockReset();
   mocks.setCurrentWindowBackgroundColorMock.mockReset();
   vi.stubGlobal('document', {
     documentElement: {
       classList: {
         toggle: mocks.toggleMock,
-        add: vi.fn(),
-        remove: vi.fn(),
+        add: mocks.addClassMock,
+        remove: mocks.removeClassMock,
       },
       style: {
         setProperty: mocks.setPropertyMock,
@@ -33,11 +42,11 @@ beforeEach(() => {
       getBoundingClientRect: vi.fn(),
     },
     // triggerContentCrossfade 在测试无 .mk-editor 时安全跳过
-    querySelector: vi.fn(() => null),
+    querySelector: mocks.querySelectorMock,
   });
   vi.stubGlobal('localStorage', {
     getItem: vi.fn(),
-    setItem: vi.fn(),
+    setItem: mocks.localStorageSetItemMock,
     removeItem: vi.fn(),
   });
 });
@@ -136,6 +145,25 @@ describe('theme manager', () => {
     // 曾是真实 bug：注入「只增不删」⇒ 切主题后光标色 / 容器底色残留上一个主题的。
     applyTheme(base);
     expect(store['--surface-alt']).toBeUndefined();
+  });
+
+  it('启动无动画应用：压住整窗过渡后立即放开，不挂主题过渡类、不触发内容淡入', () => {
+    const theme = getPresetTheme('graphite-light')!;
+    const editorClassAdd = vi.fn();
+    mocks.querySelectorMock.mockReturnValue({ classList: { add: editorClassAdd, remove: vi.fn() } });
+
+    applyTheme(theme, { animate: false });
+
+    // 压过渡类先加后移除（强制重排吸收终态后放开）
+    expect(mocks.addClassMock).toHaveBeenCalledWith('theme-no-transition');
+    expect(mocks.removeClassMock).toHaveBeenCalledWith('theme-no-transition');
+    // 不挂主题过渡类（那是手动切换的动画路径）
+    expect(mocks.addClassMock).not.toHaveBeenCalledWith('theme-transitioning');
+    // 颜色仍照常注入并写预绘数据
+    expect(mocks.setPropertyMock).toHaveBeenCalledWith('--bg-color', theme.colors.bgColor);
+    expect(mocks.localStorageSetItemMock).toHaveBeenCalled();
+    // 不触发编辑区内容淡入
+    expect(editorClassAdd).not.toHaveBeenCalled();
   });
 
   // 注：原先三条 `--dirty-color` 用例已随该 token 一并移除（2026-10-13）——

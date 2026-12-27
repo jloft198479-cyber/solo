@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia';
 import { watch, type WatchStopHandle } from 'vue';
 import type { Theme as AppTheme, ThemeId } from '../themes/types';
-import { applyTheme, generateThemeId, getAllPresetThemes, getTheme } from '../themes/manager';
+import {
+  applyTheme,
+  generateThemeId,
+  getAllPresetThemes,
+  getTheme,
+  type ApplyThemeOptions,
+} from '../themes/manager';
 import {
   readStoredFocusMode,
   readStoredSettings,
@@ -82,6 +88,12 @@ let _stopFocusModeWatcher: WatchStopHandle | null = null;
 let _lastKnownSettings: Settings | null = null;
 /** 显式脏标记：customThemes 是原地 push/splice（引用不变），diff 抓不住 */
 const _explicitDirtyFields = new Set<keyof Settings>();
+/** 最近一次真正写入 DOM 的主题签名：启动二次调用 applyCurrentTheme 时据此跳过重复注入与动画 */
+let _appliedThemeSignature: string | null = null;
+
+function themeSignature(theme: AppTheme): string {
+  return JSON.stringify([theme.id, theme.appearance, theme.colors, theme.typography]);
+}
 
 /**
  * 合并落盘：reload 重读磁盘 → 只把**本窗口改过的字段**（与基线逐字段 diff ∪
@@ -208,7 +220,15 @@ export const useSettingsStore = defineStore('settings', {
         if (stored?.activeThemeId) {
           this.settings.activeThemeId = stored.activeThemeId;
         }
-        this.applyCurrentTheme(this.settings.activeThemeId);
+        // 自定义主题随首屏一起载入：否则用了自定义主题的冷启动解析不到它、
+        // 首次应用会回落默认主题，窗口显示后再切一次就又是一次可见闪变。
+        if (Array.isArray(stored?.customThemes)) {
+          this.settings.customThemes = stored.customThemes;
+          this.updateAllThemes();
+        }
+        // 启动首次应用不走动画：此时窗口尚未显示（show 在 startup_ready 之后），
+        // 主题直接落到终态，首帧即用户所选主题。
+        this.applyCurrentTheme(this.settings.activeThemeId, { animate: false });
         return true;
       } catch {
         return false;
@@ -287,7 +307,7 @@ export const useSettingsStore = defineStore('settings', {
         : DEFAULT_SETTINGS.activeThemeId;
     },
 
-    applyCurrentTheme(themeId: ThemeId) {
+    applyCurrentTheme(themeId: ThemeId, options: ApplyThemeOptions = {}) {
       const resolvedThemeId = this.ensureThemeId(themeId);
       if (resolvedThemeId !== this.settings.activeThemeId) {
         this.settings.activeThemeId = resolvedThemeId;
@@ -299,7 +319,14 @@ export const useSettingsStore = defineStore('settings', {
       }
 
       this.currentTheme = theme;
-      applyTheme(theme);
+
+      // 与上次实际写入 DOM 的主题一模一样 ⇒ 跳过 applyTheme：启动阶段 init()
+      // 会在 initFull() 后再调一次本方法，跳过这次重复注入与重放的淡入动画。
+      const signature = themeSignature(theme);
+      if (signature !== _appliedThemeSignature) {
+        _appliedThemeSignature = signature;
+        applyTheme(theme, options);
+      }
 
       // 主题排版注入后，重新应用用户自定义的字号/行高（覆盖主题默认值）
       const style = document.documentElement.style;

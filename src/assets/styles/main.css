@@ -507,6 +507,18 @@ html.focus-mode .statusbar-container:hover {
   pointer-events: auto !important;
 }
 
+/* ── 启动首次应用主题：整窗临时停过渡 ──────────────────────────
+   「兜底书卷色 → 用户主题」的注入发生在窗口显示前，但组件常驻的
+   transition-colors（.editor-shell）、body 过渡与 theme-transitioning
+   会把这次变化播成可见渐变。这个类在注入期间压住整窗过渡，注入完
+   由 manager.ts 移除（同步重排已吸收终态，移除后不会再补播动画）。 */
+html.theme-no-transition,
+html.theme-no-transition *,
+html.theme-no-transition *::before,
+html.theme-no-transition *::after {
+  transition: none !important;
+}
+
 /* ── 主题切换过渡：只给会随主题变色的「壳」加过渡，不再用 `*` 通配符 ──
    原实现 `html.theme-transitioning *` 会让大文档下 N 个元素同时跑过渡，
    每帧对全文档做样式重算，浏览器失去「只重绘脏元素」的优化机会。

@@ -255,22 +255,51 @@ function persistThemeColors(colors: ThemeColors, appearance: ThemeAppearance) {
   }
 }
 
-export function applyTheme(theme: Theme) {
-  document.documentElement.classList.add('theme-transitioning');
-  document.documentElement.getBoundingClientRect();
+/** 无动画应用时临时压在 <html> 上的类：整窗停过渡（规则见 main.css） */
+const THEME_NO_TRANSITION_CLASS = 'theme-no-transition';
+
+export interface ApplyThemeOptions {
+  /**
+   * false = 无动画应用（启动首次注入主题用）：压住整窗过渡（含 .editor-shell 常驻的
+   * transition-colors 与 body 过渡），注入终态并强制重排吸收后立即放开——窗口首次
+   * 可见即是用户所选主题，不再出现「兜底底色 → 渐变到主题色」。
+   * 默认 true（手动切换主题保留过渡动画）。
+   */
+  animate?: boolean;
+}
+
+export function applyTheme(theme: Theme, options: ApplyThemeOptions = {}) {
+  const root = document.documentElement;
+  const animate = options.animate !== false;
+
+  if (animate) {
+    root.classList.add('theme-transitioning');
+    root.getBoundingClientRect();
+  } else {
+    root.classList.add(THEME_NO_TRANSITION_CLASS);
+  }
+
   applyDarkClass(theme.appearance);
   injectColors(theme.colors);
   persistThemeColors(theme.colors, theme.appearance);
   injectTypography(theme.typography);
   void syncNativeWindowTheme(theme.appearance);
   void syncNativeWindowBackground(theme.colors.bgColor);
-  // 编辑区内容 crossfade：灭「内容闪一下」的体感（与 theme-transitioning 协同）
-  triggerContentCrossfade();
-  // 移除过渡类：时长对齐 --motion-base (200ms)，避免 class 多挂期间
-  // 用户快速二次切换时过渡叠加。原生窗口背景设置异步进行，不阻塞此处。
-  setTimeout(() => {
-    document.documentElement.classList.remove('theme-transitioning');
-  }, 200);
+
+  if (animate) {
+    // 编辑区内容 crossfade：灭「内容闪一下」的体感（与 theme-transitioning 协同）
+    triggerContentCrossfade();
+    // 移除过渡类：时长对齐 --motion-base (200ms)，避免 class 多挂期间
+    // 用户快速二次切换时过渡叠加。原生窗口背景设置异步进行，不阻塞此处。
+    setTimeout(() => {
+      root.classList.remove('theme-transitioning');
+    }, 200);
+  } else {
+    // 强制重排：让「无过渡」状态下的终态样式被浏览器吸收（before-change style = 终值），
+    // 随后移除压过渡类才不会再触发渐变。此时窗口尚未显示（show 在 startup_ready 之后）。
+    root.getBoundingClientRect();
+    root.classList.remove(THEME_NO_TRANSITION_CLASS);
+  }
 }
 
 /**
