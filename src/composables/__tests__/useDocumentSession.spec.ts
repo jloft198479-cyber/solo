@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DISPLAY_NAME } from '../../stores/file';
+import { stripDocumentExtension } from '../../utils/documentPath';
 import type {
   DocumentLayout,
   DocumentOpenResult,
@@ -57,7 +58,7 @@ const fileStoreState = {
       contentHash: string | null = null,
     ) => {
       const originalBaseName = path
-        ? (path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
+        ? stripDocumentExtension(path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME)
         : DEFAULT_DISPLAY_NAME;
       fileStoreState.currentFile = {
         path,
@@ -74,7 +75,7 @@ const fileStoreState = {
   adoptSavedPath: vi.fn(
     (path: string, lastModifiedTime: number | null, layout: DocumentLayout | null, contentHash: string | null = null) => {
       const baseName = path
-        ? (path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
+        ? stripDocumentExtension(path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME)
         : DEFAULT_DISPLAY_NAME;
       fileStoreState.currentFile.path = path;
       fileStoreState.currentFile.displayName = baseName;
@@ -100,8 +101,8 @@ const fileStoreState = {
   syncEditedContent: vi.fn((_content: string): boolean => false),
   renamePath: vi.fn((newPath: string) => {
     const baseName = newPath
-      ? (newPath.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
-      : DEFAULT_DISPLAY_NAME;
+        ? stripDocumentExtension(newPath.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME)
+        : DEFAULT_DISPLAY_NAME;
     fileStoreState.currentFile.path = newPath;
     fileStoreState.currentFile.displayName = baseName;
     fileStoreState.currentFile.originalBaseName = baseName;

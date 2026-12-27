@@ -8,23 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  decideDocumentDrop,
-  isDocumentPath,
-  wikilinkTargetFromRelative,
-} from '../wikilink-drop';
+import { decideDocumentDrop, wikilinkTargetFromRelative } from '../wikilink-drop';
 import { resolveWikilinkTarget } from '../wikilink';
-
-describe('isDocumentPath', () => {
-  it('识别可打开文档后缀（大小写不敏感）', () => {
-    expect(isDocumentPath('C:\\d\\a.md')).toBe(true);
-    expect(isDocumentPath('C:\\d\\a.MARKDOWN')).toBe(true);
-    expect(isDocumentPath('C:\\d\\note.txt')).toBe(true);
-  });
-  it('图片等非文档为假', () => {
-    expect(isDocumentPath('C:\\d\\p.png')).toBe(false);
-  });
-});
 
 describe('wikilinkTargetFromRelative', () => {
   it('.md 去后缀、其他后缀保留（解析器只补 .md，去重后缀会造死链）', () => {

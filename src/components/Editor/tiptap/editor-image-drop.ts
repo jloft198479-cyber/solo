@@ -6,7 +6,7 @@ import {
   subscribeDragDrop,
   type UnlistenFn,
 } from '../../../services/tauri/events';
-import { isDocumentPath } from './extensions/wikilink-drop';
+import { isDocumentPath } from '../../../utils/documentPath';
 
 interface EditorRef {
   value: TiptapEditor | null;

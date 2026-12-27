@@ -21,9 +21,10 @@ static TMP_SEQ: AtomicU32 = AtomicU32::new(0);
 // 且与 mime_to_extension 支持的格式对齐——否则会出现「能保存但显示失败」（如 .bmp/.ico）。
 const IMAGE_EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"];
 
-// 文档扩展名白名单。与 lib.rs 的 supported_open_path()（CLI 参数接收门控）同源于
-// 「solo 能编辑什么文件」这一事实，新增可编辑类型时两处都要改。
-const OPEN_EXTENSIONS: [&str; 3] = ["md", "markdown", "txt"];
+// 文档扩展名白名单 —— 「solo 能打开 / 编辑什么文件」这一事实在 Rust 侧的唯一真理源：
+// 本文件的 open / list 闸门与 rename_file 去后缀、lib.rs 的 supported_open_path()（CLI 参数
+// 接收门控）都复用它。前端同源于 src/utils/documentPath.ts（spec 读源码比对），两边一起改。
+pub(crate) const OPEN_EXTENSIONS: [&str; 3] = ["md", "markdown", "txt"];
 // 写入白名单比读取多一个 json：「导出主题模板」复用 save_document 写 .json
 // （见 ThemeSelector.vue 的 downloadTemplate），只按 OPEN 白名单卡会让导出功能报无效参数。
 const WRITE_EXTENSIONS: [&str; 4] = ["md", "markdown", "txt", "json"];
@@ -234,6 +235,21 @@ fn validate_document_extension(path: &str, allowed: &[&str], action: &str) -> Re
             allowed.join("/")
         )))
     }
+}
+
+/// 去掉用户改名时自己加上的可打开后缀（大小写不敏感）；不是可打开后缀则原样返回。
+/// 与 `OPEN_EXTENSIONS` 同源：新增可打开类型只改那一份。后缀是纯 ASCII，按字节切片安全。
+fn strip_open_extension(name: &str) -> &str {
+    let lower = name.to_ascii_lowercase();
+    OPEN_EXTENSIONS
+        .iter()
+        .find_map(|ext| {
+            lower
+                .strip_suffix(*ext)
+                .and_then(|head| head.strip_suffix('.'))
+                .map(|head| &name[..head.len()])
+        })
+        .unwrap_or(name)
 }
 
 #[tauri::command]
@@ -552,13 +568,9 @@ pub async fn rename_file(old_path: String, new_name: String) -> Result<DocumentR
         return Err(AppError::validation("文件名包含非法字符"));
     }
 
-    // 去掉用户可能自己加的 .md 后缀（纯字符串操作，无需 IO，留在 spawn_blocking 外）
-    let stem = trimmed
-        .strip_suffix(".md")
-        .or_else(|| trimmed.strip_suffix(".markdown"))
-        .or_else(|| trimmed.strip_suffix(".txt"))
-        .unwrap_or(trimmed)
-        .to_string();
+    // 去掉用户自己加的文档后缀（纯字符串操作，无需 IO，留在 spawn_blocking 外）。
+    // 大小写不敏感：`NOTE.MD` 得到 `NOTE.md` 而不是 `NOTE.MD.md`，与扩展名闸门口径一致。
+    let stem = strip_open_extension(trimmed).to_string();
 
     let new_path_str = tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
         let old_path_ref = Path::new(&old_path);
@@ -2474,6 +2486,32 @@ mod tests {
         let result = rename_file(path.to_string_lossy().to_string(), "new.md".into()).await.unwrap();
 
         let expected = dir.join("new.md");
+        assert_eq!(result.path, expected.to_string_lossy());
+        assert!(expected.exists());
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn strip_open_extension_only_strips_open_extensions() {
+        assert_eq!(super::strip_open_extension("a.md"), "a");
+        assert_eq!(super::strip_open_extension("A.Markdown"), "A");
+        assert_eq!(super::strip_open_extension("b.txt"), "b");
+        // 非可打开后缀、无后缀、后缀在中间：原样返回
+        assert_eq!(super::strip_open_extension("c.mdx"), "c.mdx");
+        assert_eq!(super::strip_open_extension("周报"), "周报");
+        assert_eq!(super::strip_open_extension("a.md.bak"), "a.md.bak");
+    }
+
+    #[tokio::test]
+    async fn rename_file_strips_extension_case_insensitively() {
+        let dir = test_dir();
+        let path = dir.join("old.md");
+        atomic_write(&path, b"content").unwrap();
+
+        let result = rename_file(path.to_string_lossy().to_string(), "NOTE.MD".into()).await.unwrap();
+
+        let expected = dir.join("NOTE.md");
         assert_eq!(result.path, expected.to_string_lossy());
         assert!(expected.exists());
 

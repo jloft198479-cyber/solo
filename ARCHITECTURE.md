@@ -217,6 +217,7 @@ Vue 前端 (src/)   App.vue 协调层 ──委托──▶ 13 个 composables +
 │   │   └── presets/              #   9 套预设 JSON（见 §10.1）
 │   │
 │   ├── utils/
+│   │   ├── documentPath.ts       #   可打开文档后缀的唯一真理源：isDocumentPath / stripDocumentExtension
 │   │   ├── fontStack.ts          #   buildFontStack：统一字体栈（编辑器+导出共享）
 │   │   ├── localImages.ts        #   本地图片识别（复制出站提示用）
 │   │   ├── markdown-to-html.ts   #   复制为 HTML 的**回落**管道（编辑器不在时才用；正统出口见 tiptap/clipboard-html.ts）

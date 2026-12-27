@@ -27,6 +27,7 @@ updates: [AGENTS.md, ARCHITECTURE.md, docs/sensitive-areas.md, docs/KNOWN-ISSUES
 | 编辑器扩展清单 | [`src/components/Editor/tiptap/editor-extensions.ts`](../src/components/Editor/tiptap/editor-extensions.ts) |
 | 组字态（IME）判定 | [`src/components/Editor/tiptap/composition-freeze.ts`](../src/components/Editor/tiptap/composition-freeze.ts) |
 | 脏态判定 | [`src/stores/file.ts`](../src/stores/file.ts) 的 `syncEditedContent` |
+| 可打开的文档后缀 | [`src/utils/documentPath.ts`](../src/utils/documentPath.ts) 的 `DOCUMENT_EXTENSIONS`（Rust 侧同源于 `commands/document.rs` 的 `OPEN_EXTENSIONS`，两边一起改，有 spec 读源码比对） |
 | 字体清单 / 字体栈 | [`src/constants/fonts.ts`](../src/constants/fonts.ts) / [`src/utils/fontStack.ts`](../src/utils/fontStack.ts) |
 | 主题色彩映射 / 预设 | [`src/themes/types.ts`](../src/themes/types.ts) `CSS_VAR_MAP` + [`src/themes/presets/*.json`](../src/themes/presets/) |
 | 待办清单 | [`docs/KNOWN-ISSUES.md` §二](./KNOWN-ISSUES.md) |

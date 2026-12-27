@@ -8,6 +8,7 @@ mod native_resize;
 mod state;
 mod updater;
 
+use commands::document::OPEN_EXTENSIONS;
 use commands::*;
 use models::{AppOpenPathsPayload, AppOpenSource};
 use state::{CloseGuard, FocusedWindow, LoadedWindows, PendingWindowPaths, StartupOpenRequests};
@@ -217,14 +218,11 @@ fn reveal_startup_open_log(app: tauri::AppHandle) -> Result<String, error::AppEr
     Ok(path)
 }
 
+/// CLI / 双击传入的路径是否是 solo 能打开的文档。后缀清单复用 `OPEN_EXTENSIONS`（唯一真理源）。
 fn supported_open_path(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("md" | "markdown" | "txt")
-    )
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| OPEN_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str()))
 }
 
 fn startup_log_path(app: Option<&tauri::AppHandle>) -> PathBuf {

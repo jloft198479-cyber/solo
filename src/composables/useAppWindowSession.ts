@@ -2,7 +2,7 @@ import type { Ref } from 'vue';
 import { onUnmounted, watch } from 'vue';
 import type { AppOpenPathsPayload } from '../services/tauri/events';
 import { listenWindowCloseRequested, subscribeDragDrop } from '../services/tauri/events';
-import { isDocumentPath } from '../components/Editor/tiptap/extensions/wikilink-drop';
+import { isDocumentPath } from '../utils/documentPath';
 import { saveWindowState, StateFlags } from '@tauri-apps/plugin-window-state';
 import { normalizeTauriError, withErrorHint } from '../services/tauri/client';
 import { message } from '../services/tauri/dialog';

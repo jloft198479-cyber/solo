@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import type { DocumentLayout } from '../services/tauri/document';
+import { stripDocumentExtension } from '../utils/documentPath';
 
 /** 默认显示名称 / 无标题文档占位名 */
 export const DEFAULT_DISPLAY_NAME = '未命名';
@@ -101,7 +102,7 @@ export const useFileStore = defineStore('file', {
       contentHash: string | null = null,
     ) {
       const baseName = path
-        ? (path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
+        ? stripDocumentExtension(path.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME)
         : DEFAULT_DISPLAY_NAME;
       this.currentFile = {
         path,
@@ -131,7 +132,7 @@ export const useFileStore = defineStore('file', {
 
     renamePath(newPath: string) {
       const baseName = newPath
-        ? (newPath.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME).replace(/\.(md|markdown|txt)$/i, '')
+        ? stripDocumentExtension(newPath.split(/[/\\]/).pop() || DEFAULT_DISPLAY_NAME)
         : DEFAULT_DISPLAY_NAME;
       this.currentFile.path = newPath;
       this.currentFile.displayName = baseName;

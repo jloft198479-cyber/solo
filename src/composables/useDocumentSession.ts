@@ -24,6 +24,7 @@ import { confirm, message, open, save } from '../services/tauri/dialog';
 import { useFileStore } from '../stores/file';
 import { DEFAULT_DISPLAY_NAME } from '../stores/file';
 import { useSettingsStore } from '../stores/settings';
+import { DOCUMENT_EXTENSIONS } from '../utils/documentPath';
 import {
   countVisibleChars,
   resolveDocumentTier,
@@ -224,7 +225,7 @@ export function useDocumentSession(options: DocumentSessionOptions) {
   async function handleOpenDocument() {
     const selected = await open({
       multiple: false,
-      filters: [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }],
+      filters: [{ name: 'Markdown', extensions: [...DOCUMENT_EXTENSIONS] }],
     });
     if (selected && typeof selected === 'string') {
       await openDocumentWithPrompt(selected);

@@ -46,10 +46,6 @@ vi.mock('../../services/tauri/dialog', () => ({
   message: mocks.message,
 }));
 
-vi.mock('../../components/Editor/tiptap/extensions/wikilink-drop', () => ({
-  isDocumentPath: (path: string) => /\.(md|markdown)$/i.test(path),
-}));
-
 vi.mock('vue', async () => {
   const actual = await vi.importActual<typeof import('vue')>('vue');
   return {

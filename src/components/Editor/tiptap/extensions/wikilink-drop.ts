@@ -11,7 +11,6 @@
  * DOM 命中测试（落点是否在编辑器内、落在文档哪个位置）在调用方做，本模块只吃布尔量，保持纯。
  */
 
-const DOC_EXT = /\.(md|markdown|txt)$/i; // 可打开的文档后缀（窗口层打开逻辑 / 图片拖入让路逻辑共用，勿各处内联）
 /**
  * 互链里**算「已经写了后缀」**的只有 `.md` / `.markdown`（大小写不敏感）——与 Obsidian 同口径。
  *
@@ -44,11 +43,6 @@ const STRIPPABLE_EXT = /\.md$/i;
  * 放在这个**无框架依赖**的纯函数模块，避免 composables 层为了一个常量把 tiptap 拖进来。
  */
 export const WIKILINK_SCAN_DEPTH = 2;
-
-/** 是否「可打开的文档」。窗口层 openDocument 与图片拖入让路共用此判定（避免同一事实写多处）。 */
-export function isDocumentPath(path: string): boolean {
-  return DOC_EXT.test(path);
-}
 
 /** 路径归一：统一分隔符 + 折叠重复分隔符 + 去尾分隔符。比较用（不做大小写折叠，宁可漏判回落 fallback）。 */
 function normalizePath(path: string): string {
