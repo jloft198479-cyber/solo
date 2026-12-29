@@ -5,7 +5,7 @@
  * 基于 prosemirror-markdown 的 MarkdownParser 模式，但自定义 token 映射以支持 GFM 扩展。
  */
 import MarkdownIt from 'markdown-it';
-import type Token from 'markdown-it/lib/token.mjs';
+import Token from 'markdown-it/lib/token.mjs';
 import { Mark } from '@tiptap/pm/model';
 import type { Schema, Node as PMNode, MarkType, NodeType } from '@tiptap/pm/model';
 
@@ -117,6 +117,20 @@ function createMarkdownIt(): MarkdownIt {
   md.validateLink = (url: string) => /^file:/i.test(url.trim()) || defaultValidateLink(url);
 
   md.use(markdownItTaskLists, { enabled: true, label: false });
+  // 记录任务标记原文大小写：上游插件把 `[ ] ` / `[X] ` 切片后只剩 checked 布尔值，
+  // `[X]` 与 `[x]` 无法区分 ⇒ 保存时大写被压成小写（首次保存即改文件）。
+  // 在插件运行前把标记原字符记到 list_item_open 的 meta 上，读入节点时随 attrs 带走。
+  md.core.ruler.before('github-task-lists', 'task-marker-case', (state) => {
+    const tokens = state.tokens;
+    for (let i = 2; i < tokens.length; i++) {
+      const inline = tokens[i];
+      if (inline.type !== 'inline') continue;
+      if (tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue;
+      const match = /^\[([ xX])\](?=[ \t]|$)/.exec(inline.content);
+      if (!match) continue;
+      tokens[i - 2].meta = { ...(tokens[i - 2].meta ?? {}), taskMarker: match[1] };
+    }
+  });
   md.use(markdownItMark);
   md.use(markdownItSub);
   md.use(markdownItSup);
@@ -392,6 +406,56 @@ function isTaskListItem(token: Token): boolean {
   return token.attrGet('class')?.includes('task-list-item') ?? false;
 }
 
+/** 上游漏认的任务标记：空待办（`- [ ]`）或标记后跟 Tab（`- [ ]\t甲`） */
+const MISSED_TASK_MARKER_RE = /^\[([ xX])\](?:[ \t]+([\s\S]*))?$/;
+
+/**
+ * 补认「上游漏掉的任务项」。
+ *
+ * 上游 markdown-it-task-lists 的判据要求标记后跟一个**空格**（`[ ] `），两类写法被漏掉：
+ *  · 空待办 `- [ ]` / `- [x]`（标记后没有正文）⇒ 同一列表变成「任务项 + 普通项」混排
+ *    ⇒ 容器降级成 bulletList；
+ *  · 标记后用 Tab 分隔 `- [ ]\t甲` ⇒ 整项被当普通文本，保存时还会被加反斜杠转义。
+ * 这里把漏掉的项补成与插件完全同款的 token 形态（`list_item_open` 打
+ * `task-list-item enabled`、inline 首子节点换成勾选框 html_inline）。
+ *
+ * 判据必须**同时**看原文与子节点：只看原文会把「引用式链接」`- [x]`（文档里有
+ * `[x]: url` 定义时，子节点是 link_open/text/link_close）误当成空待办，勾选框一换
+ * 链接就静默消失；只看子节点则会把转义写法 `- \[ \]` 误认成待办。
+ * 全部条件核完才动手改 token，顺序不能反。
+ */
+function normalizeMissedTaskItems(tokens: Token[]): void {
+  for (let i = 2; i < tokens.length; i++) {
+    const inline = tokens[i];
+    if (inline.type !== 'inline') continue;
+    if (tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue;
+    const itemToken = tokens[i - 2];
+    if (isTaskListItem(itemToken)) continue;
+    const match = MISSED_TASK_MARKER_RE.exec(inline.content);
+    if (!match) continue;
+    const onlyChild = inline.children?.length === 1 ? inline.children[0] : null;
+    if (!onlyChild || onlyChild.type !== 'text' || onlyChild.content !== inline.content) continue;
+
+    const marker = match[1];
+    const checked = marker.toLowerCase() === 'x';
+    const rest = match[2] ?? '';
+    const checkbox = new Token('html_inline', '', 0);
+    checkbox.content = `<input class="task-list-item-checkbox"${checked ? ' checked=""' : ''}type="checkbox">`;
+    const children: Token[] = [checkbox];
+    if (rest) {
+      const text = new Token('text', '', 0);
+      text.content = rest;
+      children.push(text);
+    }
+    inline.children = children;
+    inline.content = rest;
+    const classIndex = itemToken.attrIndex('class');
+    if (classIndex < 0) itemToken.attrPush(['class', 'task-list-item enabled']);
+    else itemToken.attrs![classIndex][1] += ' task-list-item enabled';
+    itemToken.meta = { ...(itemToken.meta ?? {}), taskMarker: marker };
+  }
+}
+
 /**
  * 本层列表项是否「全部是任务项」（用于决定容器用 `taskList` 还是 `bulletList`）。
  *
@@ -504,9 +568,10 @@ export function getTokenHandlers(schema: Schema): Record<string, TokenHandler> {
     // 项类型逐项判断，与容器判定共用 isTaskListItem —— 两处判据只写一处，
     // 避免「容器说这是任务列表、项说我不是」这类漂移。
     // checked 状态不在 class 里，而在子 html_inline 的 <input checked="">，由
-    // html_inline handler 回溯补齐。
+    // html_inline handler 回溯补齐；marker 保留原文标记字符（大写 `[X]` 存盘不变）。
     if (isTaskListItem(token)) {
-      state.openNode(schema.nodes.taskItem, { checked: false });
+      const marker = (token.meta as { taskMarker?: string } | null)?.taskMarker ?? null;
+      state.openNode(schema.nodes.taskItem, { checked: false, marker });
     } else {
       state.openNode(schema.nodes.listItem);
     }
@@ -820,6 +885,7 @@ export function parseMarkdown(schema: Schema, content: string): PMNode {
 
   // 2. 用 markdown-it 解析主体内容
   const tokens = md.parse(content, {});
+  normalizeMissedTaskItems(tokens);
   const handlers = getTokenHandlers(schema);
   let tokenInterceptors = interceptorsCache.get(schema);
   if (!tokenInterceptors) {

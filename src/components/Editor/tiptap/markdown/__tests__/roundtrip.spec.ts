@@ -1555,6 +1555,83 @@ describe('Round-trip: parse → serialize', () => {
         // 二次收敛：转义产物重存不变
         expect(roundTrip(out)).toBe(normalize(out));
       });
+
+      // 空待办项（`- [ ]` / `- [x]` 后没有正文）：上游 markdown-it-task-lists
+      // 要求标记后跟空格而漏认，会让同组列表降级成普通列表、待办样式整组失效
+      it('同组含空待办项时整组仍是 taskList，空项也是 taskItem', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '- [ ] 甲\n- [x] 乙\n- [ ]\n');
+        const list = doc.firstChild;
+        expect(list?.type.name).toBe('taskList');
+        expect(list?.childCount).toBe(3);
+        expect(list?.child(1).attrs.checked).toBe(true);
+        expect(list?.child(2).type.name).toBe('taskItem');
+        expect(list?.child(2).attrs.checked).toBe(false);
+      });
+
+      it('空已勾选 `- [x]` 同样识别为已勾任务项', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '- [x]\n');
+        const item = doc.firstChild?.firstChild;
+        expect(doc.firstChild?.type.name).toBe('taskList');
+        expect(item?.type.name).toBe('taskItem');
+        expect(item?.attrs.checked).toBe(true);
+      });
+
+      it('空待办项往返稳定（二次收敛，且标记行不写尾随空格）', () => {
+        const out = roundTrip('- [ ] 甲\n- [ ]\n');
+        expect(out).toBe('- [ ] 甲\n- [ ]\n');
+        expect(roundTrip(out)).toBe(out);
+      });
+
+      it('Tab 分隔的待办（`- [ ]\\t甲`）识别为待办，不被转义', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '- [ ]\t甲\n');
+        const list = doc.firstChild;
+        expect(list?.type.name).toBe('taskList');
+        expect(list?.firstChild?.type.name).toBe('taskItem');
+        expect(list?.firstChild?.textContent).toBe('甲');
+        // 分隔符规范化为单个空格（与其它编辑器一致）
+        expect(serializeMarkdown(doc)).toBe('- [ ] 甲\n');
+      });
+
+      it('大写 `[X]` 原样往返，不被压成小写', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '- [X] 甲\n');
+        expect(doc.firstChild?.firstChild?.attrs.checked).toBe(true);
+        expect(serializeMarkdown(doc)).toBe('- [X] 甲\n');
+        // 小写仍写小写
+        expect(roundTrip('- [x] 甲\n')).toBe('- [x] 甲\n');
+      });
+
+      it('混排与有序列表里的待办项仍是 taskItem（样式按项命中，不依赖容器）', () => {
+        const schema = createTestSchema();
+        const mixed = parseMarkdown(schema, '- [ ] 甲\n- 普通\n');
+        expect(mixed.firstChild?.type.name).toBe('bulletList');
+        expect(mixed.firstChild?.child(0).type.name).toBe('taskItem');
+        expect(mixed.firstChild?.child(1).type.name).toBe('listItem');
+        const ordered = parseMarkdown(schema, '1. [ ] 甲\n');
+        expect(ordered.firstChild?.type.name).toBe('orderedList');
+        expect(ordered.firstChild?.firstChild?.type.name).toBe('taskItem');
+        // 往返不丢勾选状态
+        expect(serializeMarkdown(mixed)).toBe('- [ ] 甲\n- 普通\n');
+        expect(serializeMarkdown(ordered)).toBe('1. [ ] 甲\n');
+      });
+
+      it('引用式链接 `- [x]`（文档里有 `[x]: url` 定义）不被误认成空待办，链接不丢', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '[x]: https://example.com\n\n- [x]\n');
+        expect(doc.firstChild?.type.name).toBe('bulletList');
+        expect(doc.firstChild?.firstChild?.type.name).toBe('listItem');
+        expect(serializeMarkdown(doc)).toContain('https://example.com');
+      });
+
+      it('转义写法 `- \\[ \\]` 不被误认成空待办', () => {
+        const schema = createTestSchema();
+        const doc = parseMarkdown(schema, '- \\[ \\]\n');
+        expect(doc.firstChild?.type.name).toBe('bulletList');
+        expect(doc.textContent).toBe('[ ]');
+      });
     });
 
     // 列表项内嵌块（2026-09-15 修）：此前项内容不缩进 ⇒ 代码块/引用/表格/图片/分隔线

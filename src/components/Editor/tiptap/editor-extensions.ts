@@ -338,6 +338,18 @@ export function createEditorExtensions(options: EditorExtensionOptions) {
     ListItem.extend({ content: 'block+' }),
     TaskItem.extend({
       content: 'block+',
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          // 原始勾选标记大小写（`[X]` vs `[x]`）：上游解析把标记切片后只剩 checked
+          // 布尔值，大写信息丢失 ⇒ 保存时被压成小写。仅用于序列化回写，不进 HTML。
+          marker: {
+            default: null,
+            parseHTML: () => null,
+            renderHTML: () => ({}),
+          },
+        };
+      },
       // `[ ] ` 的输入规则挂在 TaskItem 身上（TaskList 一条都没有）⇒ 守卫也挂这里
       addInputRules() {
         return guardListInputRules(this.parent?.() ?? []);

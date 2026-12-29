@@ -549,24 +549,31 @@ html.doc-heavy .tiptap-editor > hr {
 }
 
 /* ── 任务列表 ──────────────────────────────────────────────── */
+/* 全待办容器：去掉圆点与缩进（待办项样式本身按「项」命中，见下） */
 .tiptap-editor ul[data-type='taskList'] {
   list-style: none;
   padding-left: 0;
 }
 
-.tiptap-editor ul[data-type='taskList'] li {
+/* 待办项样式按**项本身**命中，不绑容器类型：混排（bulletList 里夹普通项）
+   或有序列表（ol）里的待办项，容器不是 ul[data-type='taskList']，按容器选会
+   整组失效，显示成「圆点 + 勾选框 + 换行正文」。
+   实时 DOM 的待办 li 只有 data-checked（data-type 仅在复制/导出 HTML 里），
+   故用 data-checked 作「这是待办项」的判据；display:flex 同时让圆点/序号不再出现。 */
+.tiptap-editor li[data-checked] {
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);
+  list-style: none;
 }
 
-.tiptap-editor ul[data-type='taskList'] li > label {
+.tiptap-editor li[data-checked] > label {
   flex-shrink: 0;
   margin-top: var(--space-xs);
   user-select: none;
 }
 
-.tiptap-editor ul[data-type='taskList'] li > label input[type='checkbox'] {
+.tiptap-editor li[data-checked] > label input[type='checkbox'] {
   width: 15px;
   height: 15px;
   border-radius: var(--radius-md);
@@ -574,11 +581,11 @@ html.doc-heavy .tiptap-editor > hr {
   cursor: pointer;
 }
 
-.tiptap-editor ul[data-type='taskList'] li > div {
+.tiptap-editor li[data-checked] > div {
   flex: 1;
 }
 
-.tiptap-editor ul[data-type='taskList'] li[data-checked='true'] > div {
+.tiptap-editor li[data-checked='true'] > div {
   text-decoration: line-through;
   color: var(--muted-color);
 }
@@ -1667,8 +1674,7 @@ html.focus-mode li:not(:has(> .paragraph-active, > div > .paragraph-active))::ma
 }
 
 html.focus-mode
-  ul[data-type='taskList']
-  li:not(:has(> .paragraph-active, > div > .paragraph-active))
+  li[data-checked]:not(:has(> .paragraph-active, > div > .paragraph-active))
   > label {
   opacity: var(--mk-focus-dimmed-opacity);
   transition: opacity var(--motion-slow) var(--ease-out);

@@ -19,6 +19,31 @@ import { escapeImageAlt, formatImageDims } from '../extensions/image';
 const LIST_NODE_NAMES = new Set(['bulletList', 'orderedList', 'taskList']);
 
 /**
+ * 待办项的勾选标记文本（不含前后分隔）。
+ * 已勾选时保留原文大小写：大写 `[X]` 的存在感只在 marker attr 里，丢了就会被
+ * 压成 `[x]`（首次保存即改文件）；用户手打勾选出来的项 marker 为 null ⇒ 写 `[x]`。
+ */
+function taskMarkerText(node: PMNode): string {
+  if (!node.attrs.checked) return '[ ]';
+  return node.attrs.marker === 'X' ? '[X]' : '[x]';
+}
+
+/** 待办项首块是空段落（`- [ ]` 后面没有正文） */
+function taskItemHasEmptyFirstBlock(node: PMNode): boolean {
+  const first = node.firstChild;
+  return first !== null && first.type.name === 'paragraph' && first.content.size === 0;
+}
+
+/**
+ * 待办项 marker：`- [x] ` / `1. [ ] `。
+ * 首块为空段落时不写尾随空格（落盘成 `- [ ]` 而不是 `- [ ] `），与用户原文一致。
+ */
+function taskItemDelimiter(prefix: string, node: PMNode): string {
+  const marker = `${prefix}${taskMarkerText(node)}`;
+  return taskItemHasEmptyFirstBlock(node) ? marker : marker + ' ';
+}
+
+/**
  * 本块里哪些「成对触发」的字符必须转义——按**序列化后写出的形态**计数。
  *
  * 判据来自实测（markdown-it commonmark + sub/sup/mark/texmath，html:false）：
@@ -788,7 +813,7 @@ const nodeSerializers: Record<string, NodeSerializer> = {
       node,
       (_index, child) => {
         if (child.type.name !== 'taskItem') return '- ';
-        return child.attrs.checked ? '- [x] ' : '- [ ] ';
+        return taskItemDelimiter('- ', child);
       },
       // 勾选框属于列表项内容，marker 实际是 '- '（宽 2）
       () => 2,
@@ -802,7 +827,7 @@ const nodeSerializers: Record<string, NodeSerializer> = {
       (index, child) => {
         const marker = `${start + index}. `;
         if (child.type.name !== 'taskItem') return marker;
-        return marker + (child.attrs.checked ? '[x] ' : '[ ] ');
+        return taskItemDelimiter(marker, child);
       },
       // 缩进宽度只算 marker（勾选框属内容）：有勾选框时取 '[' 之前的长度
       (delim) => {
@@ -819,10 +844,7 @@ const nodeSerializers: Record<string, NodeSerializer> = {
   taskList(state, node) {
     state.renderList(
       node,
-      (_index, child) => {
-        const checked = child.attrs.checked;
-        return checked ? '- [x] ' : '- [ ] ';
-      },
+      (_index, child) => taskItemDelimiter('- ', child),
       // checkbox 是列表项内容而非 marker，实际 marker 是 '- '（宽 2）
       () => 2,
     );
